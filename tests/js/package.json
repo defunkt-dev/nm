@@ -1,0 +1,1 @@
+{ "name": "nm-browser-checks", "private": true, "devDependencies": { "jsdom": "^25.0.0" } }

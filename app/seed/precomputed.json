@@ -1,0 +1,290 @@
+{
+ "v1": {
+  "provider": "claude",
+  "model": "claude-opus-5-5",
+  "step2": {
+   "readable": true,
+   "signed": true,
+   "signature_date": "2026-11-24",
+   "signature_quote": "Electronically signed by Elena Ruiz, MD on 11/24/2026",
+   "f2f_date": "2026-11-23",
+   "f2f_quote": "Face-to-face encounter date: 11/23/2026",
+   "practitioner": "Elena Ruiz, MD",
+   "primary_diagnosis": "Type 2 diabetes mellitus with diabetic polyneuropathy",
+   "primary_quote": "Primary diagnosis: Type 2 diabetes mellitus with diabetic polyneuropathy",
+   "secondary_diagnoses": [
+    {
+     "text": "Chronic obstructive pulmonary disease",
+     "quote": "- Chronic obstructive pulmonary disease"
+    },
+    {
+     "text": "Hyperlipidemia",
+     "quote": "- Hyperlipidemia"
+    },
+    {
+     "text": "Long-term (current) use of insulin",
+     "quote": "- Long-term (current) use of insulin"
+    }
+   ],
+   "home_care_recommended": true,
+   "home_care_quote": "I recommend and order home health skilled nursing 2x/week for 4 weeks",
+   "homebound_statement": "Patient is homebound. Unsteady gait from neuropathy, requires a walker and the assistance of another person to leave home; leaving home requires a considerable and taxing effort."
+  },
+  "step3": {
+   "codes": [
+    {
+     "code": "E11.42",
+     "diagnosis": "Type 2 diabetes mellitus with diabetic polyneuropathy",
+     "evidence": [
+      {
+       "source": "physician",
+       "quote": "Primary diagnosis: Type 2 diabetes mellitus with diabetic polyneuropathy"
+      },
+      {
+       "source": "physician",
+       "quote": "worsening numbness and burning in both feet; monofilament sensation absent bilaterally"
+      },
+      {
+       "source": "nurse",
+       "quote": "Reports constant numbness and burning in both feet, worse at night; monofilament absent both feet"
+      }
+     ],
+     "symptom_rating": null,
+     "rating_quote": ""
+    },
+    {
+     "code": "E11.65",
+     "diagnosis": "Type 2 diabetes mellitus with hyperglycemia",
+     "evidence": [
+      {
+       "source": "physician",
+       "quote": "Follow-up after 4-day hospitalization for hyperglycemia and fall at home."
+      },
+      {
+       "source": "physician",
+       "quote": "A1c 9.8%."
+      },
+      {
+       "source": "nurse",
+       "quote": "fasting glucose 212 this morning per home log"
+      }
+     ],
+     "symptom_rating": null,
+     "rating_quote": ""
+    },
+    {
+     "code": "J44.9",
+     "diagnosis": "Chronic obstructive pulmonary disease, unspecified",
+     "evidence": [
+      {
+       "source": "physician",
+       "quote": "COPD stable on tiotropium; dyspnea with moderate exertion."
+      },
+      {
+       "source": "nurse",
+       "quote": "COPD - uses tiotropium daily; SpO2 93% RA at rest, 89% after walking 20 ft"
+      }
+     ],
+     "symptom_rating": null,
+     "rating_quote": ""
+    },
+    {
+     "code": "E78.5",
+     "diagnosis": "Hyperlipidemia, unspecified",
+     "evidence": [
+      {
+       "source": "physician",
+       "quote": "- Hyperlipidemia"
+      },
+      {
+       "source": "physician",
+       "quote": "LDL 162 on atorvastatin."
+      },
+      {
+       "source": "nurse",
+       "quote": "Lipids: takes atorvastatin 40 mg nightly."
+      }
+     ],
+     "symptom_rating": null,
+     "rating_quote": ""
+    },
+    {
+     "code": "R26.81",
+     "diagnosis": "Unsteadiness on feet",
+     "evidence": [
+      {
+       "source": "physician",
+       "quote": "Unsteady gait from neuropathy, requires a walker"
+      },
+      {
+       "source": "nurse",
+       "quote": "ambulates with front-wheeled walker, unsteady"
+      }
+     ],
+     "symptom_rating": null,
+     "rating_quote": ""
+    },
+    {
+     "code": "Z91.81",
+     "diagnosis": "History of falling",
+     "evidence": [
+      {
+       "source": "physician",
+       "quote": "hospitalization for hyperglycemia and fall at home"
+      },
+      {
+       "source": "physician",
+       "quote": "Physical therapy evaluation for gait and fall prevention."
+      },
+      {
+       "source": "nurse",
+       "quote": "near-fall in bathroom last week"
+      }
+     ],
+     "symptom_rating": null,
+     "rating_quote": ""
+    },
+    {
+     "code": "Z79.4",
+     "diagnosis": "Long term (current) use of insulin",
+     "evidence": [
+      {
+       "source": "physician",
+       "quote": "- Long-term (current) use of insulin"
+      },
+      {
+       "source": "physician",
+       "quote": "New basal-bolus insulin regimen started in hospital."
+      },
+      {
+       "source": "nurse",
+       "quote": "Reinforced basal-bolus schedule."
+      }
+     ],
+     "symptom_rating": null,
+     "rating_quote": ""
+    },
+    {
+     "code": "Z79.899",
+     "diagnosis": "Other long term (current) drug therapy",
+     "evidence": [
+      {
+       "source": "physician",
+       "quote": "COPD stable on tiotropium"
+      },
+      {
+       "source": "physician",
+       "quote": "LDL 162 on atorvastatin."
+      },
+      {
+       "source": "nurse",
+       "quote": "takes atorvastatin 40 mg nightly"
+      }
+     ],
+     "symptom_rating": null,
+     "rating_quote": ""
+    }
+   ],
+   "nurse_only_conditions": []
+  },
+  "step2_error": "",
+  "step3_error": "",
+  "step2_attempts": 1,
+  "step3_attempts": 1,
+  "step2_ms": 5497,
+  "step3_ms": 15416,
+  "has_physician_doc": true
+ },
+ "v2": {
+  "provider": "claude",
+  "model": "claude-opus-5-5",
+  "step2": {
+   "readable": true,
+   "signed": true,
+   "signature_date": "2026-11-23",
+   "signature_quote": "Electronically signed by Samuel Achebe, MD on 11/23/2026",
+   "f2f_date": "2026-11-23",
+   "f2f_quote": "Face-to-face encounter date: 11/23/2026",
+   "practitioner": "Samuel Achebe, MD",
+   "primary_diagnosis": "Pressure ulcer of sacral region, stage 3",
+   "primary_quote": "Primary diagnosis: Pressure ulcer of sacral region, stage 3",
+   "secondary_diagnoses": [],
+   "home_care_recommended": true,
+   "home_care_quote": "I recommend and order home health skilled nursing 3x/week for 4 weeks for wound care",
+   "homebound_statement": "Patient is homebound; bedbound most of the day and requires two-person assistance to leave home."
+  },
+  "step3": {
+   "codes": [
+    {
+     "code": "L89.153",
+     "diagnosis": "Pressure ulcer of sacral region, stage 3",
+     "evidence": [
+      {
+       "source": "physician",
+       "quote": "Primary diagnosis: Pressure ulcer of sacral region, stage 3"
+      },
+      {
+       "source": "physician",
+       "quote": "Full-thickness sacral pressure ulcer with visible subcutaneous fat, no bone or tendon exposed."
+      },
+      {
+       "source": "nurse",
+       "quote": "stage 3 pressure injury sacrum, 3.2 cm x 2.5 cm x 0.6 cm"
+      }
+     ],
+     "symptom_rating": null,
+     "rating_quote": ""
+    }
+   ],
+   "nurse_only_conditions": [
+    {
+     "condition": "COPD",
+     "quote": "Patient states she has COPD and uses her albuterol inhaler about twice a day"
+    }
+   ]
+  },
+  "step2_error": "",
+  "step3_error": "",
+  "step2_attempts": 1,
+  "step3_attempts": 1,
+  "step2_ms": 4117,
+  "step3_ms": 4882,
+  "has_physician_doc": true
+ },
+ "v3": {
+  "provider": "claude",
+  "model": "claude-opus-5-5",
+  "step2": {
+   "readable": true,
+   "signed": false,
+   "signature_date": null,
+   "signature_quote": "Physician signature: ______________________________ Date: ______________",
+   "f2f_date": "2026-11-24",
+   "f2f_quote": "Face-to-face encounter date: 11/24/2026",
+   "practitioner": "Marcus Feld, MD (Pulmonology)",
+   "primary_diagnosis": "Chronic obstructive pulmonary disease with acute exacerbation",
+   "primary_quote": "Primary diagnosis: Chronic obstructive pulmonary disease with acute exacerbation",
+   "secondary_diagnoses": [
+    {
+     "text": "Type 2 diabetes mellitus without complications",
+     "quote": "- Type 2 diabetes mellitus without complications"
+    },
+    {
+     "text": "Essential hypertension",
+     "quote": "- Essential hypertension"
+    }
+   ],
+   "home_care_recommended": true,
+   "home_care_quote": "I recommend and order home health skilled nursing 2x/week for 3 weeks",
+   "homebound_statement": "Patient is homebound; severe dyspnea on exertion, cannot walk more than 15 feet without stopping, requires assistance to leave home."
+  },
+  "step3": null,
+  "step2_error": "",
+  "step3_error": "",
+  "step2_attempts": 1,
+  "step3_attempts": 0,
+  "step2_ms": 3623,
+  "step3_ms": 0,
+  "has_physician_doc": true
+ }
+}

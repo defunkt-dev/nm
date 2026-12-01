@@ -47,7 +47,11 @@ async def form(request: Request) -> dict:
     return await request.form()
 
 
-def parse_codes(raw: str) -> list[dict]:
+def parse_codes(raw: str | None) -> list[dict]:
+    # The editor always sends a JSON array ("[]" when the coder removed everything). A missing value means the
+    # editor did not load: refuse rather than wipe the saved codes.
+    if raw is None or not str(raw).strip():
+        raise WorkflowError("The code editor did not load, so nothing was saved. Refresh the page and try again.")
     try:
         data = json.loads(raw or "[]")
     except json.JSONDecodeError:

@@ -313,7 +313,11 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
+{# role flags must be re-derived here: variables set in the content block are not visible in this block #}
+{% set role = ctx.role %}
+{% set is_coder = role == Role.CODER and not read_only %}
+{% set is_qa = role == Role.QA and not read_only %}
+<script src="/static/vendor/Sortable.min.js"></script>
 <script src="/static/app.js"></script>
 <script>
   // document tabs

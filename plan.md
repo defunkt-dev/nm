@@ -12,9 +12,9 @@ Demo: **2026-12-01**. Project folder: `/Users/dscs/interview-2/nm`. Repo: `git@g
 | Phase | State |
 |---|---|
 | 0–7 Setup → holds | ✅ Done (stand-in AI) |
-| 8 Real Claude | ☐ Next |
+| 8 Real Claude | ✅ Done 2026-12-01: 15/15 eval runs on intended flows; precomputed seed captured; live E2E verified |
 | 9 QA · 10 EMR · 11 Dashboard/Manager · 11A Lists/branches/history · 11B UI review | ✅ Done |
-| 12 Seed/reset | ✅ Done, except 8.6 (save Claude results for Visits 1–3) |
+| 12 Seed/reset | ✅ Done (Visits 1–3 load saved real-Claude results) |
 | 13 UI polish | ✅ Done; ongoing tweaks from review |
 | 14 Tests | ✅ 36 passing (rolling) |
 | 15 Deploy · 16 Docs · 17 Symptom ratings | ☐ To do |
@@ -269,7 +269,7 @@ Coverage targets (stand-in AI, SQLite):
 
 **Done when:** `pytest` green.
 
-☐ **CHECKPOINT B** — feature-complete locally with real Claude. Ask to commit + push.
+☐ **CHECKPOINT B** ✅ done 2026-12-01 — real Claude, editor scoping fix + no-wipe safeguard, jsdom browser tests (39 passing).
 
 ### Phase 15 — Deploy (1 h)
 | # | Task | Done when |

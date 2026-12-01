@@ -10,10 +10,11 @@ const CodeEditor = {
       code: c.code, description: c.description, evidence: c.evidence || [], note: c.note || '',
       qa_comment: c.qa_comment || '', symptom_rating: c.symptom_rating, primary_ok: true,
     }));
-    this.render();
-    this.check();
+    // attach the submit hook first, so a later rendering problem can never submit an empty list
     const form = document.getElementById('codes-form');
     form.addEventListener('submit', () => { document.getElementById('codes_json').value = JSON.stringify(this.payload()); });
+    this.render();
+    this.check();
   },
 
   payload() {
@@ -24,17 +25,17 @@ const CodeEditor = {
     const el = document.getElementById('editor');
     const qa = this.opts.mode === 'qa';
     el.innerHTML = `
-      <div class="rounded-lg ring-1 ring-slate-200 overflow-hidden">
+      <div class="rounded-lg ring-1 ring-slate-200">
         <div class="grid grid-cols-[28px_70px_110px_1fr_28px] gap-2 px-3 py-2 bg-slate-50 text-[11px] uppercase font-semibold text-slate-500">
           <span></span><span>#</span><span>Code</span><span>Description · evidence</span><span></span></div>
         <div id="rows">${this.rows.map((r, i) => this.rowHtml(r, i, qa)).join('') ||
           '<div class="px-3 py-4 text-sm text-slate-500">No codes yet — search below to add a primary diagnosis.</div>'}</div>
         <div class="relative border-t border-slate-200 p-3 bg-white">
           <input id="code-search" class="input" placeholder="Add a code — search by code (I50) or words (heart failure)" autocomplete="off">
-          <div id="search-results" class="absolute left-3 right-3 z-20 mt-1 hidden max-h-72 overflow-auto rounded-lg bg-white shadow-lg ring-1 ring-slate-200"></div>
+          <div id="search-results" class="mt-2 hidden max-h-72 overflow-auto rounded-lg bg-white shadow-sm ring-1 ring-slate-200"></div>
         </div>
       </div>`;
-    Sortable.create(document.getElementById('rows'), {
+    if (window.Sortable) Sortable.create(document.getElementById('rows'), {
       handle: '.drag', animation: 150, onEnd: e => {
         const [m] = this.rows.splice(e.oldIndex, 1); this.rows.splice(e.newIndex, 0, m); this.render(); this.check();
       }
