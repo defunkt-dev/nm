@@ -33,8 +33,32 @@ def gather_inputs(s: Session, visit: Visit) -> tuple[list[DocInput], str]:
     return inputs, nurse
 
 
-def _call(fn, *args, retries: int = 1):
-    """One automatic retry (R-AI-05). Returns (result|None, error, attempts, ms)."""
+def check_f2f_shape(out) -> None:
+    """R-AI-02: structured output must have the expected fields and types before it is used."""
+    if not isinstance(out, dict):
+        raise AIError("F2F output is not an object")
+    for key in ("readable", "signed", "home_care_recommended"):
+        if not isinstance(out.get(key), bool):
+            raise AIError(f"F2F output field {key!r} missing or not true/false")
+    if not isinstance(out.get("secondary_diagnoses"), list):
+        raise AIError("F2F output field 'secondary_diagnoses' missing or not a list")
+    if not (out.get("primary_diagnosis") is None or isinstance(out.get("primary_diagnosis"), str)):
+        raise AIError("F2F output field 'primary_diagnosis' has the wrong type")
+
+
+def check_codes_shape(out) -> None:
+    if not isinstance(out, dict) or not isinstance(out.get("codes"), list):
+        raise AIError("coding output has no 'codes' list")
+    for c in out["codes"]:
+        if not isinstance(c, dict) or not isinstance(c.get("code"), str) or not isinstance(c.get("evidence"), list):
+            raise AIError("coding output has a code without a 'code' string or 'evidence' list")
+    if not isinstance(out.get("nurse_only_conditions", []), list):
+        raise AIError("coding output 'nurse_only_conditions' is not a list")
+
+
+def _call(fn, *args, check, retries: int = 1):
+    """One automatic retry (R-AI-05); output that fails `check` counts as a failed attempt (R-AI-02).
+    Returns (result|None, error, attempts, ms)."""
     err = ""
     for attempt in range(1, retries + 2):
         if attempt > 1 and config.AI_RETRY_DELAY_SECONDS:
@@ -42,6 +66,7 @@ def _call(fn, *args, retries: int = 1):
         t0 = time.monotonic()
         try:
             out = fn(*args)
+            check(out)
             return out, "", attempt, int((time.monotonic() - t0) * 1000)
         except Exception as e:  # provider errors, timeouts, invalid output
             err = f"{type(e).__name__}: {e}"[:2000]
@@ -56,14 +81,14 @@ def run_ai(provider: Provider, docs: list[DocInput], nurse: str, soc_date: date,
                     "step2_ms": 0, "step3_ms": 0, "has_physician_doc": bool(physician_docs),
                     "doc_titles": [d.title for d in physician_docs]}       # "Document N" = doc_titles[N-1]
     if physician_docs:
-        out, err, att, ms = _call(provider.extract_f2f, physician_docs, soc_date.isoformat(), visit_type)
+        out, err, att, ms = _call(provider.extract_f2f, physician_docs, soc_date.isoformat(), visit_type, check=check_f2f_shape)
         bundle.update(step2=out, step2_error=err, step2_attempts=att, step2_ms=ms)
     # Step 3 runs unless Step 2 produced hard stops (decided later); compute it now if we can to save time.
     checks = step2.run_checks(bundle["step2"], bundle["has_physician_doc"], soc_date, visit_type) if bundle["step2"] or not physician_docs else []
     if any(c.outcome == "stop" for c in checks):
         return bundle
     extraction = bundle["step2"] or {}
-    out, err, att, ms = _call(provider.suggest_codes, physician_docs, nurse, extraction)
+    out, err, att, ms = _call(provider.suggest_codes, physician_docs, nurse, extraction, check=check_codes_shape)
     bundle.update(step3=out, step3_error=err, step3_attempts=att, step3_ms=ms)
     return bundle
 

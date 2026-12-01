@@ -4,7 +4,7 @@ and every test named in TRACE must exist. Enforced by tests/test_traceability.py
 TRACE: dict[str, list[str]] = {
     # ---- AI
     "R-AI-01": ["test_provider_selection", "test_request_shape_and_parse"],
-    "R-AI-02": ["test_request_shape_and_parse", "test_bad_responses_raise_aierror"],
+    "R-AI-02": ["test_f2f_shape_check_rejects_each_bad_field", "test_codes_shape_check_rejects_each_bad_field", "test_shape_checks_accept_valid_output", "test_malformed_ai_f2f_output_is_a_failure_not_a_hold", "test_malformed_ai_codes_output_is_a_failure", "test_request_shape_and_parse", "test_bad_responses_raise_aierror"],
     "R-AI-03": ["test_doc_blocks_pdf_and_text"],
     "R-AI-04": ["test_visit4_nurse_submit", "test_nurse_notes_submit_then_background_processing"],
     "R-AI-05": ["test_exactly_two_attempts_end_to_end", "test_retry_waits_before_second_attempt_only", "test_provider_selection", "test_one_failure_is_retried", "test_two_failures_give_errors_not_exceptions",
@@ -23,8 +23,8 @@ TRACE: dict[str, list[str]] = {
     "R-AUTH-05": ["test_production_never_uses_the_default_session_secret", "test_session_secret_fallbacks_in_process", "test_session_cookie_secure_on_render", "test_session_cookie_and_logout"],
     "R-AUTH-06": ["test_every_non_public_route_requires_login", "test_login_required"],
     "R-AUTH-07": ["test_same_account_logged_in_twice"],
-    "R-AUTH-08": ["test_no_signup_password_reset_or_sso"],
-    "R-AUTO-01": ["test_draft_saved_without_starting_clock_and_received_time_set_on_submit", "test_auto_fields_filled"],
+    "R-AUTH-08": ["test_route_list_has_no_signup_reset_or_sso", "test_no_signup_password_reset_or_sso"],
+    "R-AUTO-01": ["test_coded_by_and_qa_by_are_the_acting_users_and_ignore_form_input", "test_draft_saved_without_starting_clock_and_received_time_set_on_submit", "test_auto_fields_filled"],
     # ---- branches
     "R-BRANCH-01": ["test_three_branches_with_contacts_per_agency"],
     "R-BRANCH-02": ["test_hold_shows_real_branch_and_contact", "test_branch_missing_rejected_with_message", "test_branch_required_on_new_visit", "test_hold_shows_branch_contact"],
@@ -40,7 +40,7 @@ TRACE: dict[str, list[str]] = {
     "R-CODER-09": ["test_no_claim_feature"],
     "R-CODER-08": ["test_recode_working_list_is_new_ai_suggestion_and_previous_list_kept", "test_recode_shows_previous_coder_codes"],
     "R-CODER-10": ["test_coder_sees_qa_feedback_agency_does_not"],
-    "R-CODER-11": ["test_search", "test_code_search_api", "test_coder_search_drag_block_make_primary_approve"],
+    "R-CODER-11": ["test_code_search_billable_only_and_any_word_order", "test_search", "test_code_search_api", "test_coder_search_drag_block_make_primary_approve"],
     "R-CODER-12": ["test_make_primary_fixes_list_only_acceptable_primaries", "test_make_primary_fix_offered", "test_coder_search_drag_block_make_primary_approve"],
     "R-CODER-13": ["test_qa_has_code_check_with_make_primary", "test_qa_editor_starts", "test_qa_blocked_by_unacceptable_primary"],
     # ---- dashboard
@@ -53,11 +53,11 @@ TRACE: dict[str, list[str]] = {
     "R-EMR-01": ["test_visit1_to_ready_to_bill"],
     "R-EMR-02": ["test_emr_details_retry_by_coder_manager_blocked_toggle_per_sandbox", "test_json_export", "test_csv_export", "test_export_only_when_ready"],
     "R-EMR-03": ["test_emr_failure_then_retry_in_browser", "test_emr_details_retry_by_coder_manager_blocked_toggle_per_sandbox", "test_emr_failure_and_retry", "test_only_coder_or_qa_can_retry_emr"],
-    "R-EMR-04": ["test_agency_sees_final_codes_when_ready_and_clock_stopped"],
+    "R-EMR-04": ["test_agency_sees_no_codes_before_ready_to_bill", "test_agency_sees_final_codes_when_ready_and_clock_stopped"],
     # ---- history
     "R-HIST-01": ["test_history_entries_roles_clock_and_append_only"],
     "R-HIST-02": ["test_full_flow_records_every_event_type", "test_history_entries_roles_clock_and_append_only"],
-    "R-HIST-03": ["test_history_entries_roles_clock_and_append_only"],
+    "R-HIST-03": ["test_history_rows_only_deleted_by_reset", "test_history_entries_roles_clock_and_append_only"],
     # ---- holds
     "R-HOLD-01": ["test_hold_sources_recorded", "test_several_hard_stops_make_one_hold_with_every_item"],
     "R-HOLD-02": ["test_several_hard_stops_make_one_hold_with_every_item"],
@@ -65,7 +65,7 @@ TRACE: dict[str, list[str]] = {
     "R-HOLD-04": ["test_ai_hold_note_states_the_exact_dates", "test_coder_hold_pauses_clock_and_stores_code_ref", "test_hold_requires_note", "test_hold_with_no_items_rejected", "test_coder_hold_builder"],
     "R-HOLD-05": ["test_coder_hold_pauses_clock_and_stores_code_ref", "test_agency_action_needed_lists_holds", "test_clock_paused_again_after_second_hold"],
     "R-HOLD-06": ["test_agency_action_needed_lists_holds"],
-    "R-HOLD-07": ["test_hold_age_alert_threshold_exactly_two_business_days", "test_hold_age_alert_after_two_business_days"],
+    "R-HOLD-07": ["test_hold_age_and_alert_on_agency_action_list", "test_hold_age_alert_threshold_exactly_two_business_days", "test_hold_age_alert_after_two_business_days"],
     "R-HOLD-08": ["test_multi_item_hold_shown_to_agency_and_resolved_in_one_submit", "test_agency_answers_hold_with_pdf_upload", "test_coder_hold_then_recode_flag"],
     "R-HOLD-09": ["test_visit3_hold_resolve_recode", "test_agency_answers_hold_with_pdf_upload"],
     "R-HOLD-10": ["test_multi_item_hold_shown_to_agency_and_resolved_in_one_submit", "test_one_submit_resolves_all_items"],
@@ -89,11 +89,11 @@ TRACE: dict[str, list[str]] = {
     "R-PLAT-03": ["test_new_visit_stores_fields_and_multiple_documents"],
     "R-PLAT-04": ["test_render_blueprint"],
     "R-PLAT-05": ["test_production_never_uses_the_default_session_secret", "test_render_blueprint", "test_no_secrets_committed"],
-    "R-PLAT-06": ["test_reference_counts", "test_primary_acceptability_from_pdgm"],
+    "R-PLAT-06": ["test_excludes1_reference_data_size_and_known_rule", "test_reference_counts", "test_primary_acceptability_from_pdgm"],
     "R-PLAT-08": ["test_banner_on_every_page_including_login", "test_demo_banner_and_central_time"],
     # build test runs locally only (zips/ is not in git); the counts test checks the committed output in CI
     "R-PLAT-09": ["test_reference_counts", "test_build_script_reproduces_committed_data"],
-    "R-PLAT-10": ["test_schema_version_mismatch_rebuilds"],
+    "R-PLAT-10": ["test_schema_rebuild_discards_changed_data", "test_schema_version_mismatch_rebuilds"],
     "R-PLAT-11": ["test_postgres_engine_options"],
     "R-PLAT-12": ["test_render_blueprint"],
     "R-PLAT-13": ["test_demo_banner_and_central_time"],
@@ -154,7 +154,7 @@ TRACE: dict[str, list[str]] = {
     "R-STEP2-05": ["test_step2_no_secondary_is_warning", "test_seed_states"],
     "R-STEP2-06": ["test_step2_failure_check_manually_screen", "test_ai_failure_flags_check_and_code_manually"],
     "R-STEP2-07": ["test_c1_c2_messages_and_checks_for_every_visit_type", "test_step2_window_boundaries"],
-    "R-STEP2-08": ["test_step2_all_pass"],
+    "R-STEP2-08": ["test_no_pdgm_check_at_step2", "test_step2_all_pass"],
     "R-STEP2-09": ["test_step2_rows_show_name_icon_message_and_quote", "test_coder_chart_shows_all_sections"],
     # ---- step 3
     "R-STEP3-01": ["test_schemas_require_a_document_for_every_quote", "test_document_references_resolved_to_titles",
@@ -164,7 +164,7 @@ TRACE: dict[str, list[str]] = {
     "R-STEP3-04": ["test_invalid_ai_code_dropped_and_flagged"],
     "R-STEP3-05": ["test_invalid_ai_code_dropped_and_flagged", "test_code_rules"],
     "R-STEP3-06": ["test_descriptions_equal_official_code_list", "test_descriptions_are_official_not_ai_wording"],
-    "R-STEP3-07": ["test_code_rules"],
+    "R-STEP3-07": ["test_laterality_negative_cases", "test_code_rules"],
     "R-STEP3-08": ["test_combination_rules_suggest_exact_code", "test_code_rules"],
     "R-STEP3-09": ["test_code_rules", "test_unpayable_primary_blocks_approve"],
     "R-STEP3-10": ["test_code_rules"],
@@ -179,12 +179,12 @@ TRACE: dict[str, list[str]] = {
     "R-TAT-04": ["test_tat_weekends_and_pause", "test_clock_paused_again_after_second_hold"],
     "R-TAT-05": ["test_tat_weekends_and_pause", "test_agency_sees_final_codes_when_ready_and_clock_stopped"],
     "R-TAT-06": ["test_queue_rows_show_time_left_and_paused_state", "test_coder_queue_sorted_by_urgency_with_badges_and_columns", "test_coder_chart_shows_all_sections"],
-    "R-TAT-07": ["test_due_soon_and_overdue_exact_boundaries", "test_tat_flags"],
+    "R-TAT-07": ["test_due_soon_and_overdue_shown_on_list_rows", "test_due_soon_and_overdue_exact_boundaries", "test_tat_flags"],
     "R-TAT-08": ["test_breakdown_adds_up_across_weekend_hold_and_dst", "test_seed_clock_values_are_realistic"],
     # ---- tenancy
     "R-TEN-01": ["test_five_accounts_and_emails", "test_reset_only_affects_own_sandbox"],
     "R-TEN-02": ["test_other_agencys_charts_unreachable_on_every_route", "test_cannot_read_other_sandbox", "test_cannot_write_other_sandbox"],
-    "R-TEN-03": ["test_e2e_account_only_with_password_and_hidden_from_manager"],
+    "R-TEN-03": ["test_coded_by_and_qa_by_are_the_acting_users_and_ignore_form_input", "test_e2e_account_only_with_password_and_hidden_from_manager"],
     "R-TEN-04": ["test_seed_states"],
     "R-TEN-05": ["test_seed_states", "test_login_header_and_user_menu"],
     # ---- UI review decisions

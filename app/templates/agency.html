@@ -39,7 +39,9 @@
       </div>
       <div class="w-48 shrink-0 text-right text-xs text-slate-500">
         {{ status_badge(v.status) }}
-        <div class="mt-1">{% if h %}waiting since {{ local(h.sent_at) }}{% else %}created {{ local(v.created_at) }}{% endif %}</div>
+        <div class="mt-1">{% if h %}waiting since {{ local(h.sent_at) }} · open {{ '%.0f'|format(hold_age[v.id]) }} business h
+          {% if hold_age[v.id] > config.HOLD_AGE_ALERT_HOURS %}<div class="mt-1"><span class="chip bg-rose-100 text-rose-800">over 2 business days</span></div>{% endif %}
+          {% else %}created {{ local(v.created_at) }}{% endif %}</div>
       </div>
     </a>
     {% endfor %}

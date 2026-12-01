@@ -928,3 +928,177 @@ def test_session_secret_fallbacks_in_process(monkeypatch):
     finally:
         monkeypatch.undo()
         importlib.reload(config)
+
+
+# ================================================================ second review: weak tests made strict
+@pytest.mark.parametrize("bad_f2f", [{"readable": True}, {"readable": "yes", "signed": True, "home_care_recommended": True,
+                                                          "secondary_diagnoses": []}, ["not", "an", "object"]])
+def test_malformed_ai_f2f_output_is_a_failure_not_a_hold(client, drain, monkeypatch, bad_f2f):
+    """R-AI-02: wrong-shaped output is retried then flagged for manual check — never treated as 'unreadable'."""
+    from app.ai import standin
+    calls = []
+    monkeypatch.setattr(standin.StandInProvider, "extract_f2f", lambda *a, **k: calls.append(1) or bad_f2f)
+    login(client)
+    vid, ver = vis("v4")
+    client.post(f"/visits/{vid}/nurse", data={"version": ver, "action": "submit", "notes": "x" * 30, "nurse_name": "N"})
+    drain()
+    with db.session_scope() as s:
+        v = s.get(Visit, vid)
+        assert v.status == Status.CODER_REVIEW and v.check_manually and len(calls) == 2
+        assert s.scalar(select(Hold).where(Hold.visit_id == vid)) is None
+
+
+def test_malformed_ai_codes_output_is_a_failure(client, drain, monkeypatch):
+    from app.ai import standin
+    monkeypatch.setattr(standin.StandInProvider, "suggest_codes", lambda *a, **k: {"codes": [{"code": 123}]})
+    login(client)
+    vid, ver = vis("v4")
+    client.post(f"/visits/{vid}/nurse", data={"version": ver, "action": "submit", "notes": "x" * 30, "nurse_name": "N"})
+    drain()
+    with db.session_scope() as s:
+        v = s.get(Visit, vid)
+        assert v.code_manually and chart_context(s, v, "CODER")["working"] == []
+
+
+def test_due_soon_and_overdue_shown_on_list_rows(client):
+    login(client)
+    role(client, "CODER")
+    row = lambda html, name: html.split(name, 1)[1].split("</tr>", 1)[0]   # noqa: E731
+    assert "Due soon" in row(client.get("/coder").text, "Ruth Calloway")
+    v1, _ = vis("v1")
+    with db.session_scope() as s:                            # move Harold's clock start back 60 business hours
+        from app.seed.seed import business_ago
+        e = s.scalar(select(Event).where(Event.visit_id == v1, Event.clock == "start"))
+        e.at = business_ago(utcnow(), 60)
+    assert re.search(r"\d+h overdue", row(client.get("/coder").text, "Harold Brennan"))
+
+
+def test_agency_sees_no_codes_before_ready_to_bill(client):
+    login(client)
+    v1, _ = vis("v1")
+    with db.session_scope() as s:
+        codes = [c["code"] for c in chart_context(s, s.get(Visit, v1), "CODER")["coder_codes"]]
+    page = client.get(f"/visits/{v1}").text
+    assert codes and not any(c in page for c in codes)
+
+
+def test_coded_by_and_qa_by_are_the_acting_users_and_ignore_form_input(client):
+    from app.seed.seed import hash_pw
+    with db.session_scope() as s:
+        s.add(User(agency_id=mo().agency_id, key="zed", name="Zed", email="zed@nestmed.demo", password_hash=hash_pw("pw-zed")))
+    login(client, "mo")
+    vid, ver = vis("v1")
+    role(client, "CODER")
+    client.post(f"/visits/{vid}/codes", data={"version": ver, "action": "approve", "codes_json": cj("E11.42"),
+                                              "coded_by": "Hacker", "qa_by": "Hacker"})
+    assert client.post("/login", data={"email": "zed@nestmed.demo", "password": "pw-zed"}).status_code == 303
+    role(client, "QA")
+    client.post(f"/visits/{vid}/qa", data={"version": st(vid)[1], "action": "submit", "codes_json": cj("E11.42"),
+                                           "qa_by": "Hacker"})
+    with db.session_scope() as s:
+        v = s.get(Visit, vid)
+        assert (v.coded_by, v.qa_by) == ("Mo", "Zed")
+
+
+def test_schema_rebuild_discards_changed_data(client):
+    from app.models import Meta
+    from app.seed.seed import ensure_schema, ensure_users
+    login(client)
+    vid, ver = vis("v1")
+    role(client, "CODER")
+    client.post(f"/visits/{vid}/codes", data={"version": ver, "action": "approve", "codes_json": cj("E11.42")})
+    role(client, "AGENCY")
+    new_visit(client, name="Extra Visit")
+    with db.session_scope() as s:
+        s.get(Meta, "schema_version").value = "0"
+    ensure_schema()
+    ensure_users()
+    with db.session_scope() as s:
+        assert s.scalar(select(func.count(Visit.id))) == 110
+        assert not s.scalar(select(Patient).where(Patient.name == "Extra Visit"))
+        v1 = s.scalar(select(Visit).where(Visit.agency_id == mo().agency_id, Visit.seed_key == "v1"))
+        assert v1.status == Status.CODER_REVIEW
+
+
+def test_laterality_negative_cases():
+    from app.rules.codes import evaluate
+    lat = lambda codes, notes: [f for f in evaluate(codes, notes) if f.kind == "laterality"]   # noqa: E731
+    assert lat(["I50.9", "M17.10"], "knee pain, no side mentioned") == []
+    assert lat(["I50.9", "M17.11"], "right knee pain") == []
+    assert lat(["I50.9", "M17.10"], "right knee pain")[0].fixes == [{"action": "replace", "code": "M17.10", "with": "M17.11"}]
+
+
+def test_history_rows_only_deleted_by_reset():
+    """R-HIST-03: no code path updates or deletes history rows except a sandbox reset."""
+    hits = []
+    for f in (ROOT / "app").rglob("*.py"):
+        src = f.read_text()
+        if re.search(r"delete\(Event\)|update\(Event\)|Event\.__table__\.(update|delete)", src):
+            hits.append(f.relative_to(ROOT).as_posix())
+    assert hits == ["app/seed/seed.py"]
+    seed_src = (ROOT / "app" / "seed" / "seed.py").read_text()
+    fn = seed_src.split("def reset_agency", 1)[1]
+    assert "delete(Event).where(Event.agency_id == agency_id)" in fn
+
+
+def test_no_pdgm_check_at_step2():
+    from datetime import date
+    from app.rules.step2 import run_checks
+    ex = {"readable": True, "signed": True, "signature_date": "2026-11-18", "f2f_date": "2026-11-18",
+          "primary_diagnosis": "Gait abnormality", "secondary_diagnoses": [{"text": "x", "quote": ""}],
+          "home_care_recommended": True}
+    assert all(c.outcome == "pass" for c in run_checks(ex, True, date(2026, 11, 20), "SOC"))
+
+
+def test_code_search_billable_only_and_any_word_order():
+    from app.codes_ref import search
+    assert "I50" not in [i.dotted for i in search("I50", limit=200)] and search("I50")
+    assert {i.dotted for i in search("failure heart", limit=200)} == {i.dotted for i in search("heart failure", limit=200)}
+
+
+def test_excludes1_reference_data_size_and_known_rule():
+    data = json.loads((ROOT / "app" / "data" / "excludes1.json").read_text())
+    assert len(data) == 6792
+    assert ["E11", ["E10"], "type 1 diabetes mellitus (E10.-)"] in data
+
+
+def test_route_list_has_no_signup_reset_or_sso():
+    from app.routes.web import router
+    paths = " ".join(r.path for r in router.routes).lower()
+    assert not re.search(r"signup|register|password|forgot|oauth|sso|google", paths)
+
+
+def test_hold_age_and_alert_on_agency_action_list(client):
+    login(client)
+    row = client.get("/agency?tab=action").text.split("Walter Hensley", 1)[1].split("</a>", 1)[0]
+    assert re.search(r"open \d+ business h", row) and "over 2 business days" in row
+
+
+GOOD_F2F = {"readable": True, "signed": True, "home_care_recommended": True, "secondary_diagnoses": [], "primary_diagnosis": None}
+
+
+@pytest.mark.parametrize("bad", [
+    None, {**GOOD_F2F, "signed": "yes"}, {**GOOD_F2F, "secondary_diagnoses": "HTN"}, {**GOOD_F2F, "primary_diagnosis": 5},
+])
+def test_f2f_shape_check_rejects_each_bad_field(bad):
+    from app.ai.base import AIError
+    from app.pipeline import check_f2f_shape
+    with pytest.raises(AIError):
+        check_f2f_shape(bad)
+
+
+@pytest.mark.parametrize("bad", [
+    None, {"codes": "I10"}, {"codes": [{"code": "I10"}]}, {"codes": [{"code": "I10", "evidence": []}], "nurse_only_conditions": "COPD"},
+])
+def test_codes_shape_check_rejects_each_bad_field(bad):
+    from app.ai.base import AIError
+    from app.pipeline import check_codes_shape
+    with pytest.raises(AIError):
+        check_codes_shape(bad)
+
+
+def test_shape_checks_accept_valid_output():
+    from app.pipeline import check_codes_shape, check_f2f_shape
+    check_f2f_shape({**GOOD_F2F, "primary_diagnosis": "HF"})
+    check_codes_shape({"codes": [{"code": "I10", "evidence": []}]})                      # nurse_only list optional
+    check_codes_shape({"codes": [], "nurse_only_conditions": [{"condition": "COPD", "quote": ""}]})

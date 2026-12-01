@@ -92,7 +92,7 @@ Full list with IDs: [requirements.md §17](requirements.md#17-questions--decisio
 
 ## 7. Quality evidence
 
-- **197 automated tests, 100% line and branch coverage, every requirement traced to a test, run by GitHub Actions on every push**: rules, clock (weekends, holds, daylight saving), worker
+- **331 automated tests, 100% line and branch coverage, every requirement traced to a test, run by GitHub Actions on every push**: rules, clock (weekends, holds, daylight saving), worker
   recovery, Claude connection with a faked API, every flow end to end on the server, tenant security, browser-level
   editor checks, and a **real-browser suite (Playwright + Chromium)** that clicks through the demo path.
 - **Claude evaluation:** 15 of 15 runs on the demo cases and 18 of 18 runs on purpose-built hold / failure documents
@@ -115,6 +115,9 @@ Details: [ARCHITECTURE.md §13](ARCHITECTURE.md#13-testing).
   from note text, so notes without a code reference (148) are skipped.
 - No CSRF tokens or login rate limiting.
 - Clinical correctness of Claude's codes is checked against our own expected answers, not yet by a certified coder.
+- Known test gaps (cosmetic, from the second independent review; agreed to leave for now): sorting by every column on
+  every list, stepper colours and hover text, header details, turnaround progress-bar colours, and a few display-only
+  checks (e.g. the "Written to EMR" timestamp, "show holds" toggle). Data, workflow and security behaviour is covered.
 
 ## 9. What ships next
 

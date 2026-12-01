@@ -179,7 +179,10 @@ def agency_home(request: Request):
         p = list_params(request)
         tab = p["tab"] or ("action" if action else "all")
         res = filter_sort_page(visits, clocks, p, default_sort="received", default_dir="desc")
+        from app import tat as _tat
+        hold_age = {vid: _tat.business_hours_since(h.sent_at, utcnow()) for vid, h in holds.items()}
         return render(request, "agency.html", {"ctx": ctx, "action": action, "clocks": clocks, "holds": holds, "tab": tab,
+                                               "hold_age": hold_age,
                                                "res": res, "p": p, "branches": _branch_names(s, [ctx.agency_id]),
                                                "total": len(visits)})
 

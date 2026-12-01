@@ -336,7 +336,7 @@ reproduces the committed files exactly. The grouper table used is version 07.2.2
 | Real-browser end-to-end | Playwright + Chromium against a separate app process (throwaway SQLite, stand-in AI, test passwords): login and menu, tabs / search / filter, nurse submit → background processing, coder search + drag + unacceptable-primary block + Make primary + approve, hold builder, agency PDF upload, QA edit → score → ready to bill, document viewer, Manager pagination + read-only (`tests/e2e/`) |
 | Live | `scripts/smoke.py`: wakes the site, checks all logins, runs one full real-Claude flow to ready to bill in the hidden `e2e@` test account (reset before and after); `scripts/eval_claude.py` (real Claude quality check on the demo cases) |
 
-300 tests, **100% line and branch coverage** of `app/`, and **requirement traceability**: every requirement ID in
+331 tests, **100% line and branch coverage** of `app/`, and **requirement traceability**: every requirement ID in
 `requirements.md` maps to the tests that prove it (`tests/traceability.py`; 166 automated, 4 manual with reasons,
 1 deferred). **Mutation testing** (`scripts/mutate.py`, dependency-free, runs on a copy): 158 of 160 deliberately
 planted bugs in the rules, clock, QA scoring and state machine are caught; the 2 survivors are documented equivalent

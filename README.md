@@ -84,7 +84,7 @@ cp .env.example .env        # fill in the values (see below)
 .venv/bin/pip install -r requirements-dev.txt                   # test tools (Playwright etc.)
 .venv/bin/python -m playwright install chromium                 # browser for the real-browser tests
 (cd tests/js && npm ci)                                         # jsdom for the browser-level tests
-.venv/bin/python -m pytest -q                                   # all 300 tests (~4 min)
+.venv/bin/python -m pytest -q                                   # all 331 tests (~5 min)
 .venv/bin/python -m pytest tests/e2e --headed                   # watch the real-browser tests in Chrome
 .venv/bin/python -m pytest --cov=app --cov-branch --cov-report=term-missing  # coverage (100% lines + branches)
 .venv/bin/python scripts/eval_claude.py --runs 3                # real Claude on the demo cases (costs cents)
