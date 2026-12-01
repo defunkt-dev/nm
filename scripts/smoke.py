@@ -103,7 +103,8 @@ def main() -> int:
         check("test account", False, "PASSWORD_E2E not set locally; add it to .env (and to Render)")
         return summary()
     c = client(base)
-    if not check("login e2e@ (test account)", login(c, "e2e"), "is PASSWORD_E2E set on Render?"):
+    ok = login(c, "e2e")
+    if not check("login e2e@ (test account)", ok, "" if ok else "is PASSWORD_E2E set on Render?"):
         return summary()
     c.post("/reset")
     walter, evelyn = visit_id(c, "Hensley"), visit_id(c, "Marsh")
