@@ -17,7 +17,9 @@ Demo: **2026-12-01**. Project folder: `/Users/dscs/interview-2/nm`. Repo: `git@g
 | 12 Seed/reset | ✅ Done (Visits 1–3 load saved real-Claude results) |
 | 13 UI polish | ✅ Done; ongoing tweaks from review |
 | 14 Tests | ✅ 36 passing (rolling) |
-| 15 Deploy · 16 Docs · 17 Symptom ratings | ☐ To do |
+| 15 Deploy | ✅ Live 2026-12-01 at https://nestmed-coding-workflow.onrender.com — 5 logins verified, full live Claude flow to Ready to bill, reset 1.5s |
+| 16 Docs | ◐ DATA_MODEL.md done; README / WRITEUP / DEMO to do |
+| 17 Symptom ratings | ☐ To do (last) |
 
 ## 0. Ground rules for the build
 
