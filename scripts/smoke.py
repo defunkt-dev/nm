@@ -67,6 +67,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default=os.getenv("SMOKE_URL", DEFAULT_URL))
     ap.add_argument("--skip-flow", action="store_true", help="skip the live Claude flow")
+    ap.add_argument("--skip-real-logins", action="store_true",
+                    help="don't check the five real accounts (e.g. in CI, where only the test account's password is set)")
     args = ap.parse_args()
     base = args.url.rstrip("/")
     print(f"Smoke test: {base}")
@@ -83,7 +85,7 @@ def main() -> int:
         return summary()
 
     # 2. real accounts: login + own copy + dashboard (read-only)
-    for key in REAL_USERS:
+    for key in ([] if args.skip_real_logins else REAL_USERS):
         c = client(base)
         if not os.getenv(f"PASSWORD_{key.upper()}"):
             check(f"login {key}@", False, f"PASSWORD_{key.upper()} not set locally")

@@ -428,4 +428,5 @@ Plan and task breakdown live in `plan.md`; tasks reference the IDs below (e.g. `
 | Q38 | "Time left" rounding | ✅ Round **down** (never overstate time left); overdue rounds up |
 | Q39 | Code search matching | ✅ All words, any order (e.g. "failure heart" finds heart failure); code prefixes also match |
 | Q40 | Independent review fixes | ✅ Stuck-job timeout 10 min (R-AI-08); evidence carries the source document (R-STEP2-02, R-STEP3-01); "Re-code" badge after **any** hold (R-HOLD-12); exactly 2 AI attempts per step: SDK retries off + one app retry (R-AI-05); Python 3.13 (R-PLAT-12) |
+| Q41 | Verification beyond unit tests | ✅ Mutation testing, independent test review, real-Claude hold/failure cases, nightly real-Claude workflow (secrets ANTHROPIC_API_KEY, PASSWORD_E2E) |
 | Q23 | Login emails, default role, CT display, extra-upload rule, existing-patient picker, max 25 codes, one submit per hold, manager has no reset, commit to `main` | ✅ Confirmed as written |

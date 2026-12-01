@@ -24,7 +24,8 @@ Demo: **2026-12-01**. Project folder: `/Users/dscs/interview-2/nm`. Repo: `git@g
 | E2E + CI | ✅ Playwright real-browser suite (9 tests) + GitHub Actions running all 85 tests on push |
 | Test hardening | ✅ 12 gaps closed; requirement traceability (166 automated / 4 manual / 1 deferred); 100% line + branch coverage enforced in CI |
 | Smoke test | ✅ `scripts/smoke.py` (17 checks) using hidden `e2e@` account; needs `PASSWORD_E2E` on Render |
-| 17 Symptom ratings | ☐ To do (last) |
+| Verification | ✅ Independent review ×2, mutation testing 158/160, real-Claude hold/failure cases 18/18, nightly real-Claude workflow (needs ANTHROPIC_API_KEY + PASSWORD_E2E GitHub secrets) |
+| 17 Symptom ratings | ☐ Deferred to after the demo |
 
 ## 0. Ground rules for the build
 

@@ -336,9 +336,13 @@ reproduces the committed files exactly. The grouper table used is version 07.2.2
 | Real-browser end-to-end | Playwright + Chromium against a separate app process (throwaway SQLite, stand-in AI, test passwords): login and menu, tabs / search / filter, nurse submit → background processing, coder search + drag + unacceptable-primary block + Make primary + approve, hold builder, agency PDF upload, QA edit → score → ready to bill, document viewer, Manager pagination + read-only (`tests/e2e/`) |
 | Live | `scripts/smoke.py`: wakes the site, checks all logins, runs one full real-Claude flow to ready to bill in the hidden `e2e@` test account (reset before and after); `scripts/eval_claude.py` (real Claude quality check on the demo cases) |
 
-197 tests, **100% line and branch coverage** of `app/`, and **requirement traceability**: every requirement ID in
+300 tests, **100% line and branch coverage** of `app/`, and **requirement traceability**: every requirement ID in
 `requirements.md` maps to the tests that prove it (`tests/traceability.py`; 166 automated, 4 manual with reasons,
-1 deferred). CI: GitHub Actions runs everything on every push to `main` (`.github/workflows/ci.yml`), Python 3.13 like
+1 deferred). **Mutation testing** (`scripts/mutate.py`, dependency-free, runs on a copy): 158 of 160 deliberately
+planted bugs in the rules, clock, QA scoring and state machine are caught; the 2 survivors are documented equivalent
+mutants. Two **independent reviews** of tests against requirements (by a separate agent without the author's
+reasoning) drove the strict tests in `tests/test_strict.py`. **Real Claude**: 15/15 demo-case runs and 18/18
+hold/failure-case runs land on the intended outcome (`scripts/eval_claude.py`, `--holds`); repeated nightly. CI: GitHub Actions runs everything on every push to `main` (`.github/workflows/ci.yml`), Python 3.13 like
 Render, and fails on any test failure, coverage below 100% or an untraced requirement; traces and screenshots uploaded on failure. Smoke test: `scripts/smoke.py` (17 checks).
 
 ## 14. Limits and what would change for production

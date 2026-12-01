@@ -1,0 +1,41 @@
+# Nightly real-Claude checks (kept out of per-push CI so Claude's run-to-run variation never blocks a deploy):
+#   1. demo cases: each lands on its intended flow, with valid document references
+#   2. hold / failure cases: purpose-built documents trigger exactly the expected hard stops
+#   3. live-site smoke test in the hidden e2e@ test account
+# Needs repository secrets ANTHROPIC_API_KEY and PASSWORD_E2E (Settings → Secrets and variables → Actions).
+# Cost: roughly 20 Claude calls, a few cents per night.
+name: Nightly real-Claude checks
+
+on:
+  schedule:
+    - cron: "0 11 * * *"        # 11:00 UTC = 5–6 AM US Central
+  workflow_dispatch: {}          # "Run workflow" button for on-demand runs
+
+jobs:
+  real-claude:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      PASSWORD_E2E: ${{ secrets.PASSWORD_E2E }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Check secrets are configured
+        run: |
+          test -n "$ANTHROPIC_API_KEY" || { echo "::error::ANTHROPIC_API_KEY secret is not set"; exit 1; }
+          test -n "$PASSWORD_E2E" || { echo "::error::PASSWORD_E2E secret is not set"; exit 1; }
+      - name: Demo cases (real Claude)
+        run: |
+          python scripts/eval_claude.py --runs 1 | tee demo.txt
+          grep -q "^failures: 0$" demo.txt
+      - name: Hold and failure cases (real Claude)
+        run: |
+          python scripts/eval_claude.py --holds --runs 1 | tee holds.txt
+          grep -q "^failures: 0$" holds.txt
+      - name: Live-site smoke test (test account only)
+        run: python scripts/smoke.py --skip-real-logins

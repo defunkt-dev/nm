@@ -84,10 +84,12 @@ cp .env.example .env        # fill in the values (see below)
 .venv/bin/pip install -r requirements-dev.txt                   # test tools (Playwright etc.)
 .venv/bin/python -m playwright install chromium                 # browser for the real-browser tests
 (cd tests/js && npm ci)                                         # jsdom for the browser-level tests
-.venv/bin/python -m pytest -q                                   # all 197 tests (~3 min)
+.venv/bin/python -m pytest -q                                   # all 300 tests (~4 min)
 .venv/bin/python -m pytest tests/e2e --headed                   # watch the real-browser tests in Chrome
 .venv/bin/python -m pytest --cov=app --cov-branch --cov-report=term-missing  # coverage (100% lines + branches)
 .venv/bin/python scripts/eval_claude.py --runs 3                # real Claude on the demo cases (costs cents)
+.venv/bin/python scripts/eval_claude.py --holds --runs 3        # real Claude on every hold / failure case
+.venv/bin/python scripts/mutate.py                              # mutation testing of the core logic (~5 min)
 ```
 
 **Live-site smoke test** (run before a demo or after a deploy; ~1 minute, real Claude, a few cents):
@@ -99,6 +101,10 @@ cp .env.example .env        # fill in the values (see below)
 
 It changes data only in the hidden test account `e2e@nestmed.demo` (needs `PASSWORD_E2E` in `.env` and on Render),
 which it resets before and after. That account isn't shown in the Manager view or on the login page.
+
+**Nightly:** [a second workflow](.github/workflows/nightly.yml) runs the real-Claude checks and the live smoke test
+every night (and on demand from the Actions tab). It needs two repository secrets, `ANTHROPIC_API_KEY` and
+`PASSWORD_E2E`, and costs a few cents a night. It's separate from CI so Claude's run-to-run variation never blocks a deploy.
 
 **CI:** [GitHub Actions](.github/workflows/ci.yml) runs every test, including the real-browser suite in headless
 Chromium, on each push to `main`, and fails if line/branch coverage drops below 100% or any requirement in
