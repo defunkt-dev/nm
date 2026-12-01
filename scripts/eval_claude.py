@@ -24,6 +24,7 @@ from app.rules import step2  # noqa: E402
 from app.rules.codes import evaluate  # noqa: E402
 from app.seed import content  # noqa: E402
 from app.seed.seed import PRECOMPUTED, fill, local_today, sample_signed_f2f, visit_dates  # noqa: E402
+from datetime import timedelta  # noqa: E402
 
 EXPECT = {
     "v1": {"stops": set(), "warns": set(), "primary": "E11.42", "nurse_only": False},
@@ -51,12 +52,77 @@ def cases():
                                                         mime="application/pdf", data=pdf)], spec["nurse_notes"]
 
 
+# ---------------------------------------------------------------- hold / failure cases (purpose-built documents)
+HDR = "PHYSICIAN ORDER AND FACE-TO-FACE ENCOUNTER\nPatient: Test Patient    DOB: 01/01/1945\nPhysician: Ana Gomez, MD\n"
+SIGNED = "\nElectronically signed by Ana Gomez, MD on {sig}\n"
+HOLD_CASES = {
+    # key: (physician text or None for a blank PDF, expected hard stops, expected warnings)
+    "unreadable": (None, {"C2"}, set()),
+    "no_primary": (HDR + "Face-to-face encounter date: {f2f}\nPatient seen for follow-up. Doing well overall.\n"
+                   "I recommend home health skilled nursing for medication teaching." + SIGNED, {"C3"}, None),
+    "no_home_care": (HDR + "Face-to-face encounter date: {f2f}\nPrimary diagnosis: Chronic systolic heart failure\n"
+                     "Secondary diagnoses:\n- Essential hypertension\n\nPlan: Home health is not indicated at this time. "
+                     "Outpatient cardiology follow-up in 2 weeks." + SIGNED, {"C4"}, set()),
+    "f2f_out_of_window": (HDR + "Face-to-face encounter date: {old}\nPrimary diagnosis: Chronic systolic heart failure\n"
+                          "Secondary diagnoses:\n- Essential hypertension\n\nI recommend home health skilled nursing "
+                          "2x/week for heart failure management." + SIGNED, {"C6"}, set()),
+    "unsigned_and_no_home_care": (HDR + "Face-to-face encounter date: {f2f}\nPrimary diagnosis: COPD\nSecondary diagnoses:\n"
+                                  "- Type 2 diabetes\n\nHome health is not recommended.\n"
+                                  "Physician signature: ____________  Date: ______\n", {"C4", "C5"}, set()),
+}
+LATERALITY_NOTE = (HDR + "Face-to-face encounter date: {f2f}\nPrimary diagnosis: Chronic systolic heart failure\n"
+                   "Secondary diagnoses:\n- Primary osteoarthritis of the knee\n\nI recommend home health skilled nursing "
+                   "and physical therapy." + SIGNED)
+LATERALITY_NURSE = "SOC visit. Right knee pain 6/10 with swelling, limited flexion; uses a cane. Weight up 2 lb, mild ankle edema."
+
+
+def hold_cases():
+    today = local_today(utcnow())
+    soc = today
+    fill_ = lambda t: t.format(f2f=(soc - timedelta(days=5)).strftime("%m/%d/%Y"),   # noqa: E731
+                               old=(soc - timedelta(days=120)).strftime("%m/%d/%Y"),
+                               sig=(soc - timedelta(days=4)).strftime("%m/%d/%Y"))
+    for key, (text, stops, warns) in HOLD_CASES.items():
+        data = make_pdf("") if text is None else make_pdf(fill_(text))
+        yield key, soc, [DocInput(kind="physician", title="Physician order & F2F", mime="application/pdf", data=data)], \
+            "Nurse visit completed.", stops, warns
+    yield "laterality", soc, [DocInput(kind="physician", title="Physician order & F2F", mime="application/pdf",
+                                       data=make_pdf(fill_(LATERALITY_NOTE)))], LATERALITY_NURSE, set(), set()
+
+
+def run_hold_cases(p, runs: int) -> int:
+    failures = 0
+    for run in range(1, runs + 1):
+        for key, soc, docs, nurse, exp_stops, exp_warns in hold_cases():
+            t0 = time.monotonic()
+            bundle = run_ai(p, docs, nurse, soc, "SOC")
+            checks = step2.run_checks(bundle["step2"], True, soc, "SOC") if bundle["step2"] else []
+            stops = {c.code for c in checks if c.outcome == "stop"}
+            warns = {c.code for c in checks if c.outcome == "warn"}
+            codes = [c["code"] for c in (bundle["step3"] or {}).get("codes", [])]
+            if key == "laterality":
+                kinds = {f.kind for f in evaluate(codes, nurse)}
+                # Correct either way: Claude uses the nurse's side (M17.11) or the rules flag the unspecified side.
+                ok = not stops and ("M17.11" in codes or ("M17.10" in codes and "laterality" in kinds))
+            else:
+                ok = stops == exp_stops and (exp_warns is None or warns == exp_warns) and bundle["step3"] is None
+            failures += not ok
+            print(f"[run {run}] {key:26s} {'OK ' if ok else 'BAD'} {time.monotonic() - t0:5.1f}s stops={sorted(stops)} "
+                  f"warns={sorted(warns)} codes={codes} errors={[bundle['step2_error'][:60], bundle['step3_error'][:60]]}")
+    return failures
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--save", action="store_true")
+    ap.add_argument("--holds", action="store_true", help="run the hold / failure cases instead of the demo visits")
     args = ap.parse_args()
     p = ClaudeProvider()
+    if args.holds:
+        f = run_hold_cases(p, args.runs)
+        print(f"failures: {f}")
+        return
     saved, failures = {}, 0
     for run in range(1, args.runs + 1):
         for key, spec, soc, docs, nurse in cases():

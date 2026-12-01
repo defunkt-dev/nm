@@ -33,6 +33,13 @@ FAST_TESTS = [
     "tests/test_requirements.py::test_max_25_codes",
     "tests/test_requirements.py::test_qa_verdicts",
     "tests/test_flows.py::test_stale_version_rejected",
+    "tests/test_claude_provider.py",
+    "tests/test_strict.py::test_due_soon_and_overdue_exact_boundaries",
+    "tests/test_strict.py::test_wrong_primary_replaced_counts_as_one_primary_error",
+    "tests/test_strict.py::test_make_primary_fixes_list_only_acceptable_primaries",
+    "tests/test_strict.py::test_combination_rules_suggest_exact_code",
+    "tests/test_strict.py::test_c1_c2_messages_and_checks_for_every_visit_type",
+    "tests/test_mutation_targets.py",
 ]
 
 CMP_SWAP = {ast.Lt: ast.LtE, ast.LtE: ast.Lt, ast.Gt: ast.GtE, ast.GtE: ast.Gt, ast.Eq: ast.NotEq, ast.NotEq: ast.Eq,
@@ -128,3 +135,7 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+# Known equivalent mutants (cannot change behaviour, so no test can kill them):
+#   app/rules/step2.py  `delta < 0` → `<= 0` in the out-of-window branch: delta == 0 is never out of window.
+#   app/tat.py          `end <= start` → `<`: when end == start the loop doesn't run and 0.0 is returned either way.

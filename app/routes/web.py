@@ -25,7 +25,7 @@ from app.seed.seed import reset_agency, sample_signed_f2f
 from app.templating import render
 from app.views import (agencies, all_notes_text, chart_context, clocks_for, filter_sort_page, latest_set, list_params,
                        metrics, open_hold, weekly_qa)
-from app.workflow import StaleError, WorkflowError, bump, enqueue, log, transition
+from app.workflow import StaleError, WorkflowError, bump, check_version, enqueue, log, transition
 
 router = APIRouter()
 
@@ -441,6 +441,7 @@ async def save_codes(request: Request, visit_id: int):
         ctx = current(request, s)
         require_role(ctx, Role.CODER)
         visit = load_visit(s, ctx, visit_id, write=True)
+        check_version(visit, f.get("version"))        # stale page → "refresh" message, before any status check
         if visit.status != Status.CODER_REVIEW:
             raise WorkflowError("This chart is not in coder review.")
         coder_set = latest_set(s, visit, "CODER")
@@ -494,6 +495,7 @@ async def place_hold(request: Request, visit_id: int):
         ctx = current(request, s)
         require_role(ctx, Role.CODER)
         visit = load_visit(s, ctx, visit_id, write=True)
+        check_version(visit, f.get("version"))
         if open_hold(s, visit):
             raise WorkflowError("This chart already has an open hold.")
         if f.get("codes_json"):
@@ -521,6 +523,7 @@ async def qa_submit(request: Request, visit_id: int):
         ctx = current(request, s)
         require_role(ctx, Role.QA)
         visit = load_visit(s, ctx, visit_id, write=True)
+        check_version(visit, f.get("version"))
         if visit.status != Status.QA_REVIEW:
             raise WorkflowError("This chart is not in QA review.")
         coder_set = latest_set(s, visit, "CODER")

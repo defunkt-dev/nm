@@ -207,3 +207,54 @@ def test_layout_works_at_1280px_without_horizontal_scroll(ui):
     assert p.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     ui.role("Manager")
     assert p.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+
+def test_hold_response_that_does_not_fix_it_goes_back_on_hold(ui):
+    ui.login()
+    p = ui.page
+    ui.open_patient("Walter Hensley")
+    p.fill("#resolve-form input[name=note]", "Doctor will sign next week")
+    with p.expect_navigation():
+        p.click("#resolve-submit")
+    ui.wait_status("On hold")                                   # re-checked, still unsigned → new automatic hold
+    expect(p.get_by_text("5. Hold ×2")).to_be_visible()
+    expect(p.locator("text=waiting on you")).to_be_visible()
+    expect(p.get_by_text("Paused · waiting on agency")).to_be_visible()   # turnaround card status line
+
+
+def test_emr_failure_then_retry_in_browser(ui):
+    ui.login()
+    ui.role("Coder")
+    p = ui.page
+    ui.open_patient("Harold Brennan")
+    with p.expect_navigation():
+        p.click("#approve-btn")
+    ui.role("QA")
+    ui.open_patient("Harold Brennan")
+    with p.expect_navigation():
+        p.click("text=turn on")                                 # demo switch: simulate EMR failure
+    with p.expect_navigation():
+        p.click("#approve-btn")
+    ui.wait_status("EMR write failed")
+    expect(p.locator("span.text-rose-700", has_text="EMR rejected the update")).to_be_visible()   # EMR panel error
+    with p.expect_navigation():
+        p.click("text=turn off")
+    with p.expect_navigation():
+        p.click("button:has-text('Retry EMR write')")
+    ui.wait_status("Ready to bill")
+
+
+def test_stale_page_in_second_tab_is_refused(ui):
+    ui.login()
+    ui.role("Coder")
+    p = ui.page
+    ui.open_patient("Harold Brennan")
+    url = p.url
+    tab2 = p.context.new_page()
+    tab2.goto(url)
+    tab2.locator(".code-row").first.wait_for()
+    with p.expect_navigation():
+        p.click("#approve-btn")                                 # tab 1 approves → chart moves to QA
+    with tab2.expect_navigation():
+        tab2.click("button[value=save]")                        # tab 2 still shows the old version
+    expect(tab2.get_by_text("This chart changed since you opened it")).to_be_visible()
