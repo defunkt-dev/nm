@@ -925,6 +925,9 @@ def test_session_secret_fallbacks_in_process(monkeypatch):
         monkeypatch.delenv("RENDER")
         importlib.reload(config)
         assert not config.IS_PROD and config.SESSION_SECRET == "dev-only-secret-change-me"
+        monkeypatch.setenv("SESSION_SECRET", "explicit-secret")            # an explicitly set secret is always used
+        importlib.reload(config)
+        assert config.SESSION_SECRET == "explicit-secret"
     finally:
         monkeypatch.undo()
         importlib.reload(config)

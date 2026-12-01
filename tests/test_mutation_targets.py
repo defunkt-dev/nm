@@ -1,6 +1,6 @@
 """Exact-value tests aimed at the mutants that survived the first mutation run (scripts/mutate.py)."""
 import dataclasses
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace as NS
 
 import pytest
@@ -143,7 +143,8 @@ def test_log_uses_given_time_or_now():
     when = datetime(2026, 1, 1)
     log(s, v, AI, "t", "x", at=when)
     log(s, v, AI, "t", "y")
-    assert added[0].at == when and abs((added[1].at - datetime.utcnow()).total_seconds()) < 5
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    assert added[0].at == when and abs((added[1].at - now).total_seconds()) < 5
 
 
 def test_has_pending_job_only_for_queued_or_running_of_that_kind(client):
