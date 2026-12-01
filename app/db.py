@@ -43,14 +43,6 @@ engine = make_engine(config.DATABASE_URL)
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
 
-def configure(url: str):
-    """Re-point the app at another database (used by tests)."""
-    global engine
-    engine = make_engine(url)
-    SessionLocal.configure(bind=engine)
-    return engine
-
-
 @contextmanager
 def session_scope():
     s = SessionLocal()

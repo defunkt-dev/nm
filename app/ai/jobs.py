@@ -16,6 +16,7 @@ from app.workflow import has_pending_job, enqueue
 
 log = logging.getLogger("jobs")
 _wake = threading.Event()
+_stop = threading.Event()
 _started = False
 STUCK_AFTER = timedelta(minutes=10)
 
@@ -32,6 +33,15 @@ def _claim() -> int | None:
         res = s.execute(update(Job).where(Job.id == job.id, Job.status == "queued")
                         .values(status="running", locked_at=utcnow(), attempts=Job.attempts + 1))
         return job.id if res.rowcount == 1 else None
+
+
+def _mark(s, job_id: int, status: str, error: str = "") -> None:
+    """Set a job's final status; the row may already be gone (e.g. the tester reset their copy)."""
+    job = s.get(Job, job_id)
+    if job:
+        job.status = status
+        if error:
+            job.error = error[:2000]
 
 
 def run_job(job_id: int) -> None:
@@ -58,29 +68,21 @@ def run_job(job_id: int) -> None:
             # 3) apply, unless the visit vanished (reset) or moved on meanwhile
             with db.session_scope() as s:
                 visit = s.get(Visit, visit_id)
-                job = s.get(Job, job_id)
-                if not visit or not job or visit.status != Status.PROCESSING or visit.version != version:
-                    if job:
-                        job.status = "done"
-                    return
-                apply_results(s, visit, bundle)
-                job.status = "done"
+                if visit and s.get(Job, job_id) and visit.status == Status.PROCESSING and visit.version == version:
+                    apply_results(s, visit, bundle)
+                _mark(s, job_id, "done")
         elif kind == "emr_write":
             with db.session_scope() as s:
                 visit = s.get(Visit, visit_id)
-                job = s.get(Job, job_id)
-                if visit and job and visit.status == Status.WRITING_TO_EMR:
-                    agency = s.get(Agency, visit.agency_id)
-                    emr_write(s, visit, simulate_failure=agency.simulate_emr_failure)
-                if job:
-                    job.status = "done"
+                if visit and s.get(Job, job_id) and visit.status == Status.WRITING_TO_EMR:
+                    emr_write(s, visit, simulate_failure=s.get(Agency, visit.agency_id).simulate_emr_failure)
+                _mark(s, job_id, "done")
+        else:
+            raise ValueError(f"unknown job kind {kind!r}")       # fail loudly; never silently drop work
     except Exception as e:  # never kill the worker
         log.exception("job %s failed", job_id)
         with db.session_scope() as s:
-            job = s.get(Job, job_id)
-            if job:
-                job.status = "failed"
-                job.error = f"{type(e).__name__}: {e}"[:2000]
+            _mark(s, job_id, "failed", f"{type(e).__name__}: {e}")
 
 
 def drain(max_jobs: int = 100) -> int:
@@ -108,7 +110,7 @@ def recover() -> None:
 
 def _loop() -> None:
     last_recover = 0.0
-    while True:
+    while not _stop.is_set():
         try:
             if time.monotonic() - last_recover > 60:
                 recover()
@@ -124,9 +126,22 @@ def _loop() -> None:
         _wake.clear()
 
 
-def start_worker() -> None:
+def start_worker() -> threading.Thread | None:
     global _started
     if _started:
-        return
+        return None
     _started = True
-    threading.Thread(target=_loop, name="job-worker", daemon=True).start()
+    _stop.clear()
+    t = threading.Thread(target=_loop, name="job-worker", daemon=True)
+    t.start()
+    return t
+
+
+def stop_worker(thread: threading.Thread | None = None) -> None:
+    """Stop the worker loop (tests; also safe at shutdown)."""
+    global _started
+    _stop.set()
+    _wake.set()
+    if thread:
+        thread.join(timeout=5)
+    _started = False

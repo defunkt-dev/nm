@@ -84,9 +84,9 @@ cp .env.example .env        # fill in the values (see below)
 .venv/bin/pip install -r requirements-dev.txt                   # test tools (Playwright etc.)
 .venv/bin/python -m playwright install chromium                 # browser for the real-browser tests
 (cd tests/js && npm ci)                                         # jsdom for the browser-level tests
-.venv/bin/python -m pytest -q                                   # all 85 tests (~1 min)
+.venv/bin/python -m pytest -q                                   # all 197 tests (~3 min)
 .venv/bin/python -m pytest tests/e2e --headed                   # watch the real-browser tests in Chrome
-.venv/bin/python -m pytest --cov=app --cov-report=term-missing  # coverage
+.venv/bin/python -m pytest --cov=app --cov-branch --cov-report=term-missing  # coverage (100% lines + branches)
 .venv/bin/python scripts/eval_claude.py --runs 3                # real Claude on the demo cases (costs cents)
 ```
 
@@ -101,7 +101,8 @@ It changes data only in the hidden test account `e2e@nestmed.demo` (needs `PASSW
 which it resets before and after. That account isn't shown in the Manager view or on the login page.
 
 **CI:** [GitHub Actions](.github/workflows/ci.yml) runs every test, including the real-browser suite in headless
-Chromium, on each push to `main`. No secrets: tests use a throwaway database, the stand-in AI and test-only passwords.
+Chromium, on each push to `main`, and fails if line/branch coverage drops below 100% or any requirement in
+[requirements.md](requirements.md) has no test ([tests/traceability.py](tests/traceability.py)). No secrets: tests use a throwaway database, the stand-in AI and test-only passwords.
 On failure, Playwright traces and screenshots are attached to the run.
 
 What each layer covers: [ARCHITECTURE.md §13](ARCHITECTURE.md#13-testing).

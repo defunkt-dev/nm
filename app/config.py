@@ -14,7 +14,7 @@ _env_db = os.getenv("DATABASE_URL", "")
 if os.getenv("RENDER") or os.getenv("USE_REMOTE_DB") == "1":
     DATABASE_URL = _env_db
 else:
-    DATABASE_URL = os.getenv("LOCAL_DATABASE_URL", f"sqlite:///{BASE_DIR / 'local.db'}")
+    DATABASE_URL = os.getenv("LOCAL_DATABASE_URL") or f"sqlite:///{BASE_DIR / 'local.db'}"   # empty = unset
 
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-opus-5-5")

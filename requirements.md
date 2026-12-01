@@ -425,4 +425,6 @@ Plan and task breakdown live in `plan.md`; tasks reference the IDs below (e.g. `
 | Q35 | Turnaround display | ✅ Dedicated card beside patient card, equal height; breakdown strictly computed (no made-up values) |
 | Q36 | Dashboard numbers vs data | ✅ Verified against raw rows; trend window fixed so counts reconcile |
 | Q37 | Interactivity stack | ✅ Plain JS with no dependencies (no React, no htmx; own drag-to-reorder replaced SortableJS after real-browser testing) for now; revisit React if screens grow |
+| Q38 | "Time left" rounding | ✅ Round **down** (never overstate time left); overdue rounds up |
+| Q39 | Code search matching | ✅ All words, any order (e.g. "failure heart" finds heart failure); code prefixes also match |
 | Q23 | Login emails, default role, CT display, extra-upload rule, existing-patient picker, max 25 codes, one submit per hold, manager has no reset, commit to `main` | ✅ Confirmed as written |

@@ -35,12 +35,8 @@ def ensure_schema() -> None:
             logger.warning("schema version %s -> %s: rebuilding demo database", current, SCHEMA_VERSION)
             Base.metadata.drop_all(eng)
             Base.metadata.create_all(eng)
-        with db.session_scope() as s:
-            m = s.get(Meta, "schema_version")
-            if m:
-                m.value = SCHEMA_VERSION
-            else:
-                s.add(Meta(key="schema_version", value=SCHEMA_VERSION))
+        with db.session_scope() as s:   # first run, or just rebuilt: the row never exists here
+            s.add(Meta(key="schema_version", value=SCHEMA_VERSION))
 
 
 def hash_pw(pw: str) -> str:

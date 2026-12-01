@@ -46,7 +46,7 @@ jobs:
       - name: Run tests
         run: >
           python -m pytest -q
-          --cov=app --cov-report=term
+          --cov=app --cov-branch --cov-report=term-missing:skip-covered --cov-fail-under=100
           --tracing retain-on-failure --screenshot only-on-failure --output test-results
 
       - name: Upload Playwright traces and screenshots

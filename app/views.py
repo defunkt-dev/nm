@@ -48,11 +48,6 @@ def latest_set(s: Session, visit: Visit, source: str, before_round: int | None =
     return s.scalars(q.order_by(CodeSet.round.desc(), CodeSet.id.desc())).first()
 
 
-def nurse_text(s: Session, visit: Visit) -> str:
-    d = s.scalars(select(Document).where(Document.visit_id == visit.id, Document.kind == "nurse_note")).first()
-    return d.text if d else ""
-
-
 def all_notes_text(s: Session, visit: Visit) -> str:
     docs = s.scalars(select(Document).where(Document.visit_id == visit.id)).all()
     return "\n".join(d.text or "" for d in docs)

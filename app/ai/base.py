@@ -33,7 +33,7 @@ class Provider:
           "homebound_statement": str
         }
         """
-        raise NotImplementedError
+        raise NotImplementedError  # pragma: no cover - interface only
 
     def suggest_codes(self, docs: list[DocInput], nurse_notes: str, extraction: dict) -> dict:
         """Return:
@@ -45,7 +45,7 @@ class Provider:
         }
         Ordered: first code = primary.
         """
-        raise NotImplementedError
+        raise NotImplementedError  # pragma: no cover - interface only
 
 
 def get_provider() -> Provider:

@@ -4,14 +4,11 @@ Computed purely from the event log (clock = start/pause/resume/stop).
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from app import config
-
-
-def _local(dt: datetime) -> datetime:
-    return dt.replace(tzinfo=timezone.utc).astimezone(config.TZ)
 
 
 def business_seconds(start: datetime, end: datetime) -> float:
@@ -59,8 +56,8 @@ class Clock:
             return ""
         r = self.remaining_hours
         if r < 0:
-            return f"{-r:.0f}h overdue"
-        return f"{r:.0f}h left" if r >= 1 else f"{r * 60:.0f}m left"
+            return f"{math.ceil(-r)}h overdue"                 # never understate lateness
+        return f"{math.floor(r)}h left" if r >= 1 else f"{math.floor(r * 60)}m left"   # never overstate time left
 
 
 def compute(events, now: datetime) -> Clock:
