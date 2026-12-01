@@ -1,0 +1,25 @@
+{% if nurse_only or invalid_ai or no_nurse_ev %}
+<div class="card">
+  {% if nurse_only %}
+  <div class="card-h text-amber-900 bg-amber-50 rounded-t-xl">Needs physician confirmation <span class="text-xs font-normal text-amber-800">— mentioned by the nurse only, not coded</span></div>
+  <ul class="divide-y divide-slate-100">
+    {% for f in nurse_only %}
+    <li class="px-4 py-2.5 text-sm flex items-start gap-3">
+      <div class="flex-1"><div class="font-medium">{{ f.text }}</div>
+        {% if f.quote %}<div class="text-xs text-slate-500 italic border-l-2 border-amber-200 pl-2 mt-1">Nurse: “{{ f.quote }}”</div>{% endif %}</div>
+      {% if ctx.role == Role.CODER and visit.status == Status.CODER_REVIEW %}
+      <button type="button" class="btn btn-warn !py-1 !text-xs" data-condition="{{ f.text }}" data-quote="{{ f.quote }}"
+        onclick="Hold.addConfirmation(this.dataset.condition, this.dataset.quote)">Ask physician to confirm…</button>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if invalid_ai %}
+  <div class="px-4 py-2.5 text-sm border-t border-slate-100">{% for f in invalid_ai %}<div class="text-rose-700">⚠️ {{ f.text }}</div>{% endfor %}</div>
+  {% endif %}
+  {% if no_nurse_ev %}
+  <div class="px-4 py-2.5 text-xs text-slate-500 border-t border-slate-100">ℹ️ No nurse evidence (physician-confirmed, informational): {% for f in no_nurse_ev %}<span class="font-mono">{{ f.code }}</span>{% if not loop.last %}, {% endif %}{% endfor %}</div>
+  {% endif %}
+</div>
+{% endif %}

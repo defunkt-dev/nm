@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="max-w-lg mx-auto mt-16 card"><div class="card-b">
+  <p class="text-sm text-slate-500">{{ code }}</p>
+  <h1 class="text-lg font-semibold mt-1">{{ title }}</h1>
+  <p class="mt-2 text-slate-600">{{ message }}</p>
+  <a href="/" class="btn btn-secondary mt-4">Go home</a>
+</div></div>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% if comparison %}
+<table class="t ring-1 ring-slate-200 rounded-lg overflow-hidden">
+  <thead><tr><th>#</th><th>AI suggested</th><th>Coder</th>{% if comparison.has_qa %}<th>QA final</th><th>Coder verdict</th>{% endif %}</tr></thead>
+  <tbody>
+    {% for r in comparison.rows %}
+    <tr>
+      <td class="text-slate-400">{{ 'Primary' if r.pos == 1 else r.pos }}</td>
+      <td class="font-mono">{{ r.ai or '—' }}</td>
+      <td class="font-mono {% if r.ai and r.coder and r.ai != r.coder %}text-indigo-700{% endif %}">{{ r.coder or '—' }}</td>
+      {% if comparison.has_qa %}
+      <td class="font-mono {% if r.qa != r.coder %}text-violet-700 font-semibold{% endif %}">{{ r.qa or '—' }}</td>
+      <td>{% if r.verdict == 'correct' %}<span class="chip bg-emerald-50 text-emerald-700">✓ correct</span>{% elif r.verdict == 'wrong' %}<span class="chip bg-rose-50 text-rose-700">✗ changed by QA</span>{% endif %}</td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}

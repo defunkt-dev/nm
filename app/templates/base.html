@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Coding Workflow{% endblock %} · Nestmed</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'] } } } }</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen">
+  <div class="bg-slate-900 text-slate-200 text-xs text-center py-1">Demo — fictional data only. No real patient information.</div>
+  {% if ctx is defined and ctx %}
+  <header class="bg-white border-b border-slate-200">
+    <div class="max-w-[1400px] mx-auto px-6 h-14 flex items-center gap-6">
+      <a href="/" class="flex items-center gap-2 font-semibold text-slate-900">
+        <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-white text-sm">n</span>
+        <span>nestmed</span><span class="text-slate-400 font-normal">· Coding Workflow</span>
+      </a>
+      <nav class="flex items-center gap-1 text-sm">
+        {% set r = ctx.role %}
+        {% if r == Role.AGENCY %}
+          <a class="navlink" href="/agency">Visits</a>
+          <a class="navlink" href="/agency/visits/new">New visit</a>
+        {% elif r == Role.CODER %}
+          <a class="navlink" href="/coder">Coder queue</a>
+        {% elif r == Role.QA %}
+          <a class="navlink" href="/qa">QA queue</a>
+        {% elif r == Role.MANAGER %}
+          <a class="navlink" href="/manager">All agencies</a>
+        {% endif %}
+        {% if r != Role.MANAGER %}<a class="navlink" href="/dashboard">Dashboard</a>{% endif %}
+      </nav>
+      <div class="ml-auto flex items-center gap-3 text-sm">
+        <form method="post" action="/role" class="flex items-center gap-2">
+          <label for="role" class="text-slate-500">Viewing as</label>
+          <select id="role" name="role" onchange="this.form.submit()"
+                  class="rounded-md border-slate-300 bg-slate-50 py-1 pl-2 pr-7 text-sm font-medium ring-1 ring-slate-300">
+            {% for rr in Role.SWITCHABLE %}<option value="{{ rr }}" {% if rr == ctx.role %}selected{% endif %}>{{ Role.LABEL[rr] }}</option>{% endfor %}
+          </select>
+        </form>
+        <span class="text-slate-300">|</span>
+        <span class="text-slate-600">{{ ctx.user.name }} · <span class="text-slate-500">{{ ctx.user.agency.name }}</span></span>
+        {% if not ctx.is_manager %}
+        <form method="post" action="/reset" onsubmit="return confirm('Reset your demo data? Your 4 starting visits come back and everything you did is erased. Other testers are not affected.')">
+          <button class="rounded-md px-2.5 py-1 text-slate-600 ring-1 ring-slate-300 hover:bg-slate-100">Reset demo</button>
+        </form>
+        {% endif %}
+        <form method="post" action="/logout"><button class="text-slate-500 hover:text-slate-800">Log out</button></form>
+      </div>
+    </div>
+  </header>
+  {% endif %}
+  <main class="max-w-[1400px] mx-auto px-6 py-6">
+    {% for kind, msg in flashes %}
+      <div class="mb-4 rounded-lg px-4 py-2.5 text-sm ring-1
+        {% if kind == 'error' %}bg-rose-50 text-rose-800 ring-rose-200{% elif kind == 'warn' %}bg-amber-50 text-amber-900 ring-amber-200{% else %}bg-emerald-50 text-emerald-800 ring-emerald-200{% endif %}">
+        {{ msg }}
+      </div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

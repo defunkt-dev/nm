@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}New visit{% endblock %}
+{% block content %}
+<h1 class="text-xl font-semibold mb-1">New visit</h1>
+<p class="text-sm text-slate-500 mb-5">Create the visit and attach the physician's note. The nurse enters visit notes on the next screen.</p>
+<form method="post" action="/agency/visits" enctype="multipart/form-data" class="grid gap-6 lg:grid-cols-2">
+  <div class="card"><div class="card-h">Patient &amp; visit</div><div class="card-b space-y-4">
+    <div>
+      <label class="label" for="patient_id">Patient</label>
+      <select class="input" id="patient_id" name="patient_id" onchange="document.getElementById('newp').style.display = this.value==='new' ? '' : 'none'">
+        <option value="new">+ New patient</option>
+        {% for p in patients %}<option value="{{ p.id }}">{{ p.name }} ({{ p.mrn }})</option>{% endfor %}
+      </select>
+    </div>
+    <div id="newp" class="grid grid-cols-3 gap-3">
+      <div class="col-span-3"><label class="label">Patient name</label><input class="input" name="patient_name" placeholder="e.g. Jane Doe"></div>
+      <div><label class="label">Date of birth</label><input class="input" type="date" name="dob"></div>
+      <div class="col-span-2"><label class="label">MRN / Medicare ID</label><input class="input" name="mrn" placeholder="fake IDs only"></div>
+    </div>
+    <div class="grid grid-cols-2 gap-3">
+      <div><label class="label">Visit type</label><select class="input" name="visit_type">{% for t in visit_types %}<option>{{ t }}</option>{% endfor %}</select></div>
+      <div><label class="label">SOC date</label><input class="input" type="date" name="soc_date" value="{{ today }}" required></div>
+      <div><label class="label">Physician</label><input class="input" name="physician_name" placeholder="e.g. Elena Ruiz, MD"></div>
+      <div><label class="label">Assigned nurse</label><input class="input" name="nurse_name" placeholder="e.g. Amy Lindqvist, RN"></div>
+    </div>
+  </div></div>
+  <div class="card"><div class="card-h">Physician note / F2F <span class="text-slate-400 font-normal text-xs">optional now — can be added before the nurse submits</span></div><div class="card-b space-y-4">
+    <div><label class="label">Upload PDF (max 10 MB)</label><input class="input" type="file" name="physician_file" accept="application/pdf"></div>
+    <div class="text-center text-xs text-slate-400">— or —</div>
+    <div><label class="label">Paste note text</label><textarea class="input" name="physician_text" rows="10" placeholder="Physician order, F2F encounter, diagnoses, signature…"></textarea></div>
+  </div></div>
+  <div class="lg:col-span-2 flex justify-end gap-3">
+    <a href="/agency" class="btn btn-secondary">Cancel</a>
+    <button class="btn btn-primary">Create visit</button>
+  </div>
+</form>
+{% endblock %}

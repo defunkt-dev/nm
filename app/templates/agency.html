@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_clock.html" import clock_chip %}
+{% block title %}Visits{% endblock %}
+{% block content %}
+<div class="flex items-end justify-between mb-5">
+  <div>
+    <h1 class="text-xl font-semibold">Visits</h1>
+    <p class="text-sm text-slate-500">{{ ctx.user.agency.name }} · everything sent to Nestmed for coding</p>
+  </div>
+  <a href="/agency/visits/new" class="btn btn-primary">+ New visit</a>
+</div>
+
+<section class="mb-6">
+  <h2 class="text-sm font-semibold text-slate-700 mb-2">Action needed <span class="text-slate-400 font-normal">({{ action|length }})</span></h2>
+  {% if not action %}
+    <div class="card card-b text-sm text-slate-500">Nothing needs your attention right now.</div>
+  {% else %}
+  <div class="grid gap-3 md:grid-cols-2">
+    {% for v in action %}
+    <a href="/visits/{{ v.id }}" class="card card-b block hover:ring-2 hover:ring-indigo-200">
+      <div class="flex items-center justify-between">
+        <div class="font-medium">{{ v.patient.name }} <span class="text-slate-400 font-normal">· {{ v.visit_type }} · {{ fmt_date(v.soc_date) }}</span></div>
+        {{ status_badge(v.status) }}
+      </div>
+      {% if v.status == Status.ON_HOLD and holds.get(v.id) %}
+        <ul class="mt-2 text-sm text-amber-900 list-disc pl-5">
+          {% for it in holds[v.id].items %}<li><span class="font-medium">{{ HOLD_REASON_LABEL[it.reason] }}:</span> {{ it.note }}</li>{% endfor %}
+        </ul>
+        <p class="mt-2 text-xs text-slate-500">Hold sent {{ local(holds[v.id].sent_at) }} · Nestmed's clock is paused until you respond.</p>
+      {% else %}
+        <p class="mt-2 text-sm text-slate-600">Nurse notes not submitted yet. The turnaround clock starts when they are.</p>
+      {% endif %}
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+
+<section>
+  <h2 class="text-sm font-semibold text-slate-700 mb-2">All visits</h2>
+  <div class="card overflow-hidden">
+    <table class="t">
+      <thead><tr><th>Patient</th><th>Visit</th><th>Physician</th><th>Nurse</th><th>Status</th><th>Turnaround</th></tr></thead>
+      <tbody>
+        {% for v in visits %}
+        <tr class="cursor-pointer" onclick="location='/visits/{{ v.id }}'">
+          <td class="font-medium">{{ v.patient.name }}<div class="text-xs text-slate-400">{{ v.patient.mrn }}</div></td>
+          <td>{{ v.visit_type }} · {{ fmt_date(v.soc_date) }}</td>
+          <td>{{ v.physician_name }}</td>
+          <td>{{ v.nurse_name }}</td>
+          <td>{{ status_badge(v.status) }}</td>
+          <td>{{ clock_chip(clocks[v.id]) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-slate-500">No visits yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

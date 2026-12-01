@@ -1,0 +1,332 @@
+{% extends "base.html" %}
+{% from "_clock.html" import clock_chip %}
+{% block title %}{{ patient.name }}{% endblock %}
+{% block content %}
+{% set role = ctx.role %}
+{% set is_coder = role == Role.CODER and not read_only %}
+{% set is_qa = role == Role.QA and not read_only %}
+{% set is_agency = role == Role.AGENCY and not read_only %}
+{% set internal = role != Role.AGENCY %}
+
+{# ------------------------------------------------ header #}
+<div class="card mb-5">
+  <div class="card-b flex flex-wrap items-start gap-x-10 gap-y-3">
+    <div>
+      <div class="text-xs text-slate-500">{% if read_only and ctx.is_manager %}{{ agency.name }} · read-only{% else %}Chart #{{ visit.id }}{% endif %}</div>
+      <h1 class="text-xl font-semibold">{{ patient.name }}</h1>
+      <div class="text-sm text-slate-500">{{ patient.mrn }}{% if patient.dob %} · DOB {{ fmt_date(patient.dob) }}{% endif %}</div>
+    </div>
+    <div class="text-sm"><div class="label">Visit</div>{{ visit.visit_type }} · {{ fmt_date(visit.soc_date) }}</div>
+    <div class="text-sm"><div class="label">Physician</div>{{ visit.physician_name or '—' }}</div>
+    <div class="text-sm"><div class="label">Nurse</div>{{ visit.nurse_name or '—' }}</div>
+    <div class="text-sm"><div class="label">Status</div>{{ status_badge(visit.status) }}</div>
+    <div class="text-sm"><div class="label">Turnaround (48 business h)</div>{{ clock_chip(clock) }}</div>
+    <div class="flex gap-2 items-center self-center">
+      {% if visit.recode and visit.status == Status.CODER_REVIEW %}<span class="chip bg-fuchsia-50 text-fuchsia-700 ring-1 ring-fuchsia-200">Re-code</span>{% endif %}
+      {% if visit.check_manually %}<span class="chip bg-rose-50 text-rose-700 ring-1 ring-rose-200">Check F2F manually</span>{% endif %}
+      {% if visit.code_manually %}<span class="chip bg-rose-50 text-rose-700 ring-1 ring-rose-200">Code manually</span>{% endif %}
+    </div>
+  </div>
+  {% if visit.status in (Status.PROCESSING, Status.WRITING_TO_EMR) %}
+  <div id="processing" class="border-t border-slate-100 bg-indigo-50/60 px-4 py-2.5 text-sm text-indigo-800 flex items-center gap-2">
+    <svg class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" opacity=".25"/><path d="M22 12a10 10 0 0 1-10 10" stroke="currentColor" stroke-width="3"/></svg>
+    {% if visit.status == Status.PROCESSING %}AI is checking the F2F (Step 2) and coding the chart (Step 3)… this page updates automatically.{% else %}Writing codes to the EMR…{% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<div class="grid gap-5 lg:grid-cols-12">
+  {# ------------------------------------------------ left: documents #}
+  <div class="lg:col-span-5 space-y-5">
+    <div class="card">
+      <div class="card-h">Physician documentation <span class="text-slate-400 font-normal">({{ docs|length }})</span></div>
+      {% if not docs %}
+        <div class="card-b text-sm text-slate-500">No physician document yet.</div>
+      {% else %}
+        <div class="px-4 pt-3 flex flex-wrap gap-2" id="doc-tabs">
+          {% for d in docs %}
+          <button type="button" data-doc="{{ d.id }}" class="doc-tab chip ring-1 {% if loop.last %}bg-indigo-600 text-white ring-indigo-600{% else %}bg-white text-slate-600 ring-slate-300{% endif %}">
+            {{ d.title or d.filename }}</button>
+          {% endfor %}
+        </div>
+        {% for d in docs %}
+        <div class="doc-pane card-b {% if not loop.last %}hidden{% endif %}" data-doc="{{ d.id }}">
+          <div class="text-xs text-slate-500 mb-2">{{ 'Uploaded' if d.source == 'upload' else 'Pasted' }} by {{ d.uploaded_by }} · {{ local(d.created_at) }}
+            · <a class="underline" target="_blank" href="/documents/{{ d.id }}">open</a></div>
+          {% if d.mime == 'application/pdf' %}
+            <iframe src="/documents/{{ d.id }}" class="w-full h-[520px] rounded-lg ring-1 ring-slate-200 bg-white"></iframe>
+          {% else %}
+            <div class="doc-text max-h-[520px] overflow-auto rounded-lg bg-slate-50 p-3 ring-1 ring-slate-200">{{ d.text }}</div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      {% endif %}
+      {% if is_agency and visit.status == Status.AWAITING_NURSE_NOTES %}
+      <details class="border-t border-slate-100 px-4 py-3">
+        <summary class="text-sm font-medium text-indigo-700 cursor-pointer">+ Add physician document</summary>
+        <form method="post" action="/visits/{{ visit.id }}/documents" enctype="multipart/form-data" class="space-y-3 mt-3">
+          <input class="input" type="file" name="physician_file" accept="application/pdf">
+          <textarea class="input" name="physician_text" rows="5" placeholder="…or paste the note text"></textarea>
+          <button class="btn btn-secondary">Add document</button>
+        </form>
+      </details>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-h">Nurse visit notes {% if nurse_doc %}<span class="chip bg-slate-100 text-slate-600">locked</span>{% endif %}</div>
+      <div class="card-b">
+        {% if nurse_doc %}
+          <div class="text-xs text-slate-500 mb-2">{{ visit.nurse_name }} · visit {{ fmt_date(visit.nurse_visit_date) }} · submitted {{ local(nurse_doc.created_at) }}</div>
+          <div class="doc-text max-h-[420px] overflow-auto rounded-lg bg-slate-50 p-3 ring-1 ring-slate-200">{{ nurse_doc.text }}</div>
+        {% elif is_agency %}
+          <form method="post" action="/visits/{{ visit.id }}/nurse" class="space-y-3" id="nurse-form">
+            <input type="hidden" name="version" value="{{ visit.version }}">
+            <div class="grid grid-cols-2 gap-3">
+              <div><label class="label">Nurse</label><input class="input" name="nurse_name" value="{{ visit.nurse_name }}" required></div>
+              <div><label class="label">Visit date</label><input class="input" type="date" name="nurse_visit_date" value="{{ visit.nurse_visit_date or visit.soc_date }}"></div>
+            </div>
+            <div>
+              <div class="flex items-center justify-between"><label class="label">Notes</label>
+                {% if visit.seed_key == 'v4' %}<button type="button" class="text-xs text-indigo-700 underline" onclick="fetch('/samples/nurse-notes.txt').then(r=>r.text()).then(t=>{const a=document.getElementById('notes');a.value=t;a.dispatchEvent(new Event('input'))})">Use sample text</button>{% endif %}
+              </div>
+              <textarea class="input" id="notes" name="notes" rows="12" placeholder="Free-text visit notes: assessment, vitals, wounds, medications, teaching…">{{ visit.nurse_notes_draft }}</textarea>
+              <p class="text-xs text-slate-500 mt-1"><span id="notes-count">0</span> characters (min {{ config.MIN_NURSE_NOTE_CHARS }}). Submitting locks the notes and starts Nestmed's 48-hour clock.</p>
+            </div>
+            <div class="flex gap-2">
+              <button name="action" value="draft" class="btn btn-secondary" formnovalidate>Save draft</button>
+              <button name="action" value="submit" id="nurse-submit" class="btn btn-primary" onclick="return confirm('Submit nurse notes? They will be locked and the turnaround clock starts.')">Submit — visit complete</button>
+            </div>
+          </form>
+        {% else %}
+          <p class="text-sm text-slate-500">Not submitted yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  {# ------------------------------------------------ right: workflow #}
+  <div class="lg:col-span-7 space-y-5">
+
+    {# ---- open hold #}
+    {% if hold %}
+    <div class="card ring-1 ring-amber-300">
+      <div class="card-h bg-amber-50 rounded-t-xl text-amber-900">⏸ On hold — waiting on the agency
+        <span class="ml-auto text-xs font-normal">sent {{ local(hold.sent_at) }} by {{ 'AI (automatic)' if hold.source == 'AI' else hold.created_by }}
+          · open {{ '%.0f'|format(hold_age_h) }} business h
+          {% if hold_age_alert %}<span class="chip bg-rose-100 text-rose-800 ml-1">over 2 business days</span>{% endif %}</span>
+      </div>
+      <div class="card-b">
+        <ol class="space-y-2 text-sm list-decimal pl-5">
+          {% for it in hold.items %}
+          <li><span class="font-medium">{{ HOLD_REASON_LABEL[it.reason] }}</span>{% if it.code_ref %} <span class="chip bg-slate-100 text-slate-600">{{ it.code_ref }}</span>{% endif %}<div class="text-slate-700">{{ it.note }}</div></li>
+          {% endfor %}
+        </ol>
+        {% if is_agency %}
+        <form method="post" action="/visits/{{ visit.id }}/hold/resolve" enctype="multipart/form-data" class="mt-4 space-y-3 border-t border-slate-100 pt-4" id="resolve-form">
+          <input type="hidden" name="version" value="{{ visit.version }}">
+          <div class="text-sm font-medium">Respond to this hold</div>
+          {% if visit.seed_key == 'v3' %}<p class="text-xs text-slate-500">Demo: <a class="underline text-indigo-700" href="/samples/signed-f2f.pdf">download the signed F2F</a> and upload it here.</p>{% endif %}
+          <div><label class="label">Upload documents (PDF)</label><input class="input" type="file" name="files" multiple accept="application/pdf"></div>
+          <div><label class="label">Or paste text</label><textarea class="input" name="response_text" rows="3"></textarea></div>
+          <div><label class="label">Note to Nestmed</label><input class="input" name="note" placeholder="e.g. Signed copy attached"></div>
+          <button class="btn btn-primary" id="resolve-submit" disabled>Submit response</button>
+          <span class="text-xs text-slate-500">Attach a document, paste text, or add a note. Nestmed's clock resumes on submit.</span>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    {# ---- step 2 results (internal) #}
+    {% if internal and checks %}
+    <div class="card">
+      <div class="card-h">Step 2 · F2F validation
+        {% set stops = checks|selectattr('outcome','equalto','stop')|list %}{% set warns = checks|selectattr('outcome','equalto','warn')|list %}
+        <span class="ml-auto text-xs font-normal {% if stops %}text-rose-700{% elif warns %}text-amber-700{% else %}text-emerald-700{% endif %}">
+          {% if stops %}{{ stops|length }} hard stop(s){% elif warns %}passed with {{ warns|length }} warning(s){% else %}all checks passed{% endif %}</span>
+      </div>
+      <ul class="divide-y divide-slate-100">
+        {% for c in checks %}
+        <li class="px-4 py-2.5 text-sm flex gap-3">
+          <span class="w-5 text-center">{% if c.outcome == 'pass' %}✅{% elif c.outcome == 'warn' %}⚠️{% else %}⛔{% endif %}</span>
+          <div class="flex-1"><div class="font-medium">{{ c.name }}</div><div class="text-slate-600">{{ c.message }}</div>
+            {% if c.quote %}<div class="mt-1 text-xs text-slate-500 italic border-l-2 border-slate-200 pl-2">“{{ c.quote }}”</div>{% endif %}</div>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% elif internal and visit.check_manually %}
+    <div class="card card-b text-sm text-rose-800 bg-rose-50">⚠️ The AI could not validate the F2F (after a retry). Check the physician documentation manually before approving.</div>
+    {% endif %}
+
+    {# ---- coder workspace #}
+    {% if is_coder and visit.status == Status.CODER_REVIEW %}
+      {% if visit.code_manually %}<div class="card card-b text-sm text-rose-800 bg-rose-50">⚠️ AI coding failed after a retry. Code this chart manually using the search below.</div>{% endif %}
+      {% include "_flags.html" %}
+      <div class="card">
+        <div class="card-h">Step {{ '7 · Re-code' if visit.recode else '4 · Coder review' }}
+          <span class="ml-auto text-xs font-normal text-slate-500">Drag to reorder · top code is the primary</span></div>
+        <div class="card-b">
+          <div id="findings"></div>
+          <div id="editor" class="mt-2"></div>
+          {% if prev_codes %}
+          <details class="mt-4 rounded-lg bg-slate-50 ring-1 ring-slate-200 px-3 py-2">
+            <summary class="text-sm font-medium cursor-pointer">Your codes before the hold (for reference)</summary>
+            <ol class="mt-2 text-sm list-decimal pl-5">{% for c in prev_codes %}<li><span class="font-mono">{{ c.code }}</span> {{ c.description }}</li>{% endfor %}</ol>
+          </details>
+          {% endif %}
+          <form method="post" action="/visits/{{ visit.id }}/codes" class="mt-4 flex flex-wrap gap-2 items-center" id="codes-form">
+            <input type="hidden" name="version" value="{{ visit.version }}">
+            <input type="hidden" name="codes_json" id="codes_json">
+            <button name="action" value="save" class="btn btn-secondary">Save</button>
+            <button name="action" value="approve" id="approve-btn" class="btn btn-good">Approve → QA</button>
+            <button type="button" class="btn btn-warn" onclick="Hold.open()">Place hold…</button>
+            <span id="approve-why" class="text-xs text-rose-700"></span>
+          </form>
+        </div>
+      </div>
+      {% include "_hold_builder.html" %}
+    {% endif %}
+
+    {# ---- QA workspace #}
+    {% if is_qa and visit.status == Status.QA_REVIEW %}
+      {% include "_flags.html" %}
+      <div class="card">
+        <div class="card-h">Step 8 · QA audit <span class="ml-auto text-xs font-normal text-slate-500">Fix the list below; errors are scored against the coder's list</span></div>
+        <div class="card-b">
+          {% include "_comparison.html" %}
+          <div id="findings" class="mt-4"></div>
+          <div id="editor" class="mt-2"></div>
+          <div id="qa-score" class="mt-3 text-sm"></div>
+          <form method="post" action="/visits/{{ visit.id }}/qa" class="mt-4 space-y-3" id="codes-form">
+            <input type="hidden" name="version" value="{{ visit.version }}">
+            <input type="hidden" name="codes_json" id="codes_json">
+            <div><label class="label">Feedback to the coder</label><textarea class="input" name="feedback" rows="3" placeholder="What was missed or mis-sequenced, and why"></textarea></div>
+            <div class="flex gap-2 items-center">
+              <button name="action" value="save" class="btn btn-secondary">Save draft</button>
+              <button name="action" value="submit" id="approve-btn" class="btn btn-good">Submit QA → write to EMR</button>
+              <span id="approve-why" class="text-xs text-rose-700"></span>
+            </div>
+          </form>
+        </div>
+      </div>
+    {% endif %}
+
+    {# ---- read-only codes for everyone else while coding is in progress #}
+    {% if internal and not ((is_coder and visit.status == Status.CODER_REVIEW) or (is_qa and visit.status == Status.QA_REVIEW)) and working and visit.status in (Status.CODER_REVIEW, Status.QA_REVIEW) %}
+    <div class="card">
+      <div class="card-h">{{ 'Coder' if visit.status == Status.CODER_REVIEW else 'QA' }} working codes <span class="ml-auto text-xs font-normal text-slate-500">Switch to {{ 'Coder' if visit.status == Status.CODER_REVIEW else 'QA' }} to edit</span></div>
+      {% include "_code_table.html" %}
+    </div>
+    {% endif %}
+
+    {# ---- after QA: comparison + score (internal only) #}
+    {% if internal and qa_review %}
+    <div class="card">
+      <div class="card-h">AI vs final codes
+        <span class="ml-auto chip {% if qa_review.score >= 98 %}bg-emerald-50 text-emerald-700{% else %}bg-rose-50 text-rose-700{% endif %}">QA score {{ qa_review.score }}</span></div>
+      <div class="card-b">
+        {% include "_comparison.html" %}
+        <div class="mt-3 text-sm text-slate-600">Coder: {{ qa_review.coder_name }} · QA: {{ qa_review.reviewer }} · {{ qa_review.primary_errors }} primary / {{ qa_review.secondary_errors }} secondary error(s)</div>
+        {% if qa_review.feedback %}<div class="mt-2 rounded-lg bg-violet-50 ring-1 ring-violet-200 p-3 text-sm"><span class="font-medium">QA feedback:</span> {{ qa_review.feedback }}</div>{% endif %}
+        {% for c in qa_codes if c.qa_comment %}<div class="mt-1 text-xs text-slate-600"><span class="font-mono">{{ c.code }}</span>: {{ c.qa_comment }}</div>{% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    {# ---- EMR #}
+    {% if emr %}
+    <div class="card">
+      <div class="card-h">Step 9 · EMR write-back</div>
+      <ul class="divide-y divide-slate-100 text-sm">
+        {% for w in emr %}<li class="px-4 py-2">{{ '✅' if w.status == 'ok' else '❌' }} Attempt {{ w.attempt }} · {{ local(w.created_at) }}{% if w.error %} — <span class="text-rose-700">{{ w.error }}</span>{% endif %}</li>{% endfor %}
+      </ul>
+      {% if visit.status == Status.EMR_WRITE_FAILED and (is_coder or is_qa) %}
+      <form method="post" action="/visits/{{ visit.id }}/emr/retry" class="px-4 pb-4 pt-2 flex items-center gap-3">
+        <input type="hidden" name="version" value="{{ visit.version }}">
+        <button class="btn btn-primary">Retry EMR write</button>
+        {% if agency.simulate_emr_failure %}<span class="text-xs text-amber-800">“Simulate EMR failure” is ON — turn it off below for the retry to succeed.</span>{% endif %}
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {# ---- ready to bill #}
+    {% if visit.status == Status.READY_TO_BILL %}
+    <div class="card ring-1 ring-emerald-300">
+      <div class="card-h bg-emerald-50 rounded-t-xl text-emerald-800">✅ Step 10 · Green light — ready to bill
+        <span class="ml-auto flex gap-2"><a class="btn btn-secondary !py-1" href="/visits/{{ visit.id }}/export.csv">CSV</a><a class="btn btn-secondary !py-1" href="/visits/{{ visit.id }}/export.json">JSON</a></span></div>
+      {% set working = qa_codes or coder_codes %}
+      {% include "_code_table.html" %}
+    </div>
+    {% endif %}
+
+    {% if is_agency and visit.status in (Status.PROCESSING, Status.CODER_REVIEW, Status.QA_REVIEW, Status.WRITING_TO_EMR, Status.EMR_WRITE_FAILED) %}
+    <div class="card card-b text-sm text-slate-600">Nestmed is working on this chart ({{ Status.LABEL[visit.status] }}). Final codes appear here once it's ready to bill.</div>
+    {% endif %}
+
+    {% if (is_coder or is_qa) and visit.status in (Status.QA_REVIEW, Status.WRITING_TO_EMR, Status.EMR_WRITE_FAILED) %}
+    <form method="post" action="/settings/emr-failure" class="text-xs text-slate-500 flex items-center gap-2">
+      Demo switch: Simulate EMR failure is <b>{{ 'ON' if agency.simulate_emr_failure else 'OFF' }}</b>
+      <button class="underline text-indigo-700">turn {{ 'off' if agency.simulate_emr_failure else 'on' }}</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+{# ------------------------------------------------ timeline #}
+<div class="card mt-5">
+  <div class="card-h">History</div>
+  <ol class="divide-y divide-slate-100 text-sm">
+    {% for e in timeline|reverse %}
+    <li class="px-4 py-2 flex gap-4">
+      <span class="w-40 shrink-0 text-slate-500 text-xs pt-0.5">{{ local(e.at) }}</span>
+      <span class="w-40 shrink-0 text-slate-700">{{ e.actor }}</span>
+      <span class="flex-1">{{ e.summary }}</span>
+      {% if e.clock %}<span class="chip {% if e.clock == 'pause' %}bg-amber-50 text-amber-800{% elif e.clock == 'stop' %}bg-emerald-50 text-emerald-700{% else %}bg-sky-50 text-sky-700{% endif %}">clock {{ {'start':'started','pause':'paused','resume':'resumed','stop':'stopped'}[e.clock] }}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
+<script src="/static/app.js"></script>
+<script>
+  // document tabs
+  document.querySelectorAll('.doc-tab').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.doc-tab').forEach(x => { x.className = x.className.replace('bg-indigo-600 text-white ring-indigo-600', 'bg-white text-slate-600 ring-slate-300') });
+    b.className = b.className.replace('bg-white text-slate-600 ring-slate-300', 'bg-indigo-600 text-white ring-indigo-600');
+    document.querySelectorAll('.doc-pane').forEach(p => p.classList.toggle('hidden', p.dataset.doc !== b.dataset.doc));
+  }));
+  // nurse notes counter / submit enable
+  const notes = document.getElementById('notes');
+  if (notes) {
+    const upd = () => { document.getElementById('notes-count').textContent = notes.value.trim().length;
+      document.getElementById('nurse-submit').disabled = notes.value.trim().length < {{ config.MIN_NURSE_NOTE_CHARS }}; };
+    notes.addEventListener('input', upd); upd();
+  }
+  // hold response: enable submit when something provided (R-HOLD-09)
+  const rf = document.getElementById('resolve-form');
+  if (rf) {
+    const chk = () => { const has = [...rf.querySelectorAll('input[type=file]')].some(i => i.files.length) ||
+      rf.response_text.value.trim() || rf.note.value.trim(); document.getElementById('resolve-submit').disabled = !has; };
+    rf.addEventListener('input', chk); rf.addEventListener('change', chk);
+  }
+  {% if visit.status in (Status.PROCESSING, Status.WRITING_TO_EMR) %}
+  // poll until processing finishes (R-AI-04)
+  setInterval(() => fetch('/visits/{{ visit.id }}/status.json').then(r => r.json()).then(d => {
+    if (d.status !== '{{ visit.status }}') location.reload(); }), 2000);
+  {% endif %}
+  {% if (is_coder and visit.status == Status.CODER_REVIEW) or (is_qa and visit.status == Status.QA_REVIEW) %}
+  CodeEditor.init({
+    visitId: {{ visit.id }},
+    mode: '{{ 'qa' if is_qa else 'coder' }}',
+    codes: {{ working | tojson }},
+    coderCodes: {{ coder_codes | map(attribute='code') | list | tojson }},
+  });
+  {% endif %}
+</script>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_metrics.html" import tiles %}
+{% from "_clock.html" import clock_chip %}
+{% block title %}All agencies{% endblock %}
+{% block content %}
+<div class="flex items-end justify-between mb-5">
+  <div><h1 class="text-xl font-semibold">All agencies</h1><p class="text-sm text-slate-500">Read-only Nestmed view across every sandbox.</p></div>
+  <form method="get" class="flex items-center gap-2 text-sm"><label class="text-slate-500">Agency</label>
+    <select name="agency" class="input !w-56" onchange="this.form.submit()"><option value="">All agencies</option>
+      {% for a in agencies %}<option value="{{ a.id }}" {% if selected == a.id %}selected{% endif %}>{{ a.name }}</option>{% endfor %}</select></form>
+</div>
+{{ tiles(m, show_coder=True) }}
+<h2 class="text-sm font-semibold text-slate-700 mt-8 mb-2">By agency</h2>
+<div class="card overflow-hidden"><table class="t">
+  <thead><tr><th>Agency</th><th>Charts</th><th>Ready to bill</th><th>On hold</th><th>Overdue</th><th>QA avg</th></tr></thead>
+  <tbody>{% for a in agencies %}{% set pm = per_agency[a.id] %}
+    <tr class="cursor-pointer" onclick="location='/manager?agency={{ a.id }}'"><td class="font-medium">{{ a.name }}</td><td>{{ pm.total }}</td><td>{{ pm.ready_to_bill }}</td>
+      <td>{{ pm.status_counts['On hold'] }}</td><td>{{ pm.overdue }}</td><td>{{ '%.1f'|format(pm.qa_avg) if pm.qa_avg is not none else '—' }}</td></tr>{% endfor %}</tbody>
+</table></div>
+<h2 class="text-sm font-semibold text-slate-700 mt-8 mb-2">Charts</h2>
+<div class="card overflow-hidden"><table class="t">
+  <thead><tr><th>Agency</th><th>Patient</th><th>Status</th><th>Turnaround</th></tr></thead>
+  <tbody>{% for v in visits %}
+    <tr class="cursor-pointer" onclick="location='/visits/{{ v.id }}'"><td class="text-slate-500">{{ agency_names[v.agency_id] }}</td><td class="font-medium">{{ v.patient.name }}</td><td>{{ status_badge(v.status) }}</td><td>{{ clock_chip(clocks[v.id]) }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% endblock %}

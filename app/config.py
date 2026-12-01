@@ -1,0 +1,47 @@
+"""Settings loaded from environment (.env locally, Render env vars in production)."""
+import os
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
+
+# Database: Neon Postgres in production; SQLite locally/tests unless DATABASE_URL is forced.
+# Locally we default to SQLite even if .env has the Neon URL, unless USE_REMOTE_DB=1.
+_env_db = os.getenv("DATABASE_URL", "")
+if os.getenv("RENDER") or os.getenv("USE_REMOTE_DB") == "1":
+    DATABASE_URL = _env_db
+else:
+    DATABASE_URL = os.getenv("LOCAL_DATABASE_URL", f"sqlite:///{BASE_DIR / 'local.db'}")
+
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-opus-5-5")
+AI_PROVIDER = os.getenv("AI_PROVIDER", "claude" if ANTHROPIC_API_KEY else "standin")
+AI_TIMEOUT_SECONDS = float(os.getenv("AI_TIMEOUT_SECONDS", "90"))
+
+SESSION_SECRET = os.getenv("SESSION_SECRET", "dev-only-secret-change-me")
+IS_PROD = bool(os.getenv("RENDER"))
+
+TZ = ZoneInfo("America/Chicago")  # US Central, R-TAT-03 / R-PLAT-13
+
+TAT_TARGET_HOURS = 48
+DUE_SOON_HOURS = 8
+HOLD_AGE_ALERT_HOURS = 48  # 2 business days
+MAX_CODES = 25
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+MIN_NURSE_NOTE_CHARS = 20
+
+# The five testers (R-AUTH-01). Passwords come from env: PASSWORD_MO, PASSWORD_KIT, ...
+USERS = [
+    ("mo", "Mo"),
+    ("kit", "Kit"),
+    ("barak", "Barak"),
+    ("osama", "Osama"),
+    ("ds", "DS"),
+]
+
+
+def user_password(key: str) -> str:
+    return os.getenv(f"PASSWORD_{key.upper()}", "")

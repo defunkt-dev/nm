@@ -1,0 +1,16 @@
+<div id="hold-builder" class="card ring-1 ring-amber-300 hidden">
+  <div class="card-h bg-amber-50 rounded-t-xl text-amber-900">Place hold — sent to the agency
+    <button type="button" class="ml-auto text-xs underline font-normal" onclick="Hold.close()">cancel</button></div>
+  <div class="card-b space-y-3">
+    <p class="text-xs text-slate-500">Each item needs a reason and a note telling the agency exactly what's needed. The clock pauses until they respond.</p>
+    <div id="hold-items" class="space-y-3"></div>
+    <button type="button" class="text-sm text-indigo-700 underline" onclick="Hold.add()">+ Add item</button>
+    <form method="post" action="/visits/{{ visit.id }}/hold" id="hold-form" class="pt-2 border-t border-slate-100">
+      <input type="hidden" name="version" value="{{ visit.version }}">
+      <input type="hidden" name="items_json" id="items_json">
+      <input type="hidden" name="codes_json" id="hold_codes_json">
+      <button class="btn btn-warn" id="hold-send" disabled>Send hold to agency</button>
+    </form>
+  </div>
+</div>
+<script>window.HOLD_REASONS = {{ hold_reasons | tojson }};</script>

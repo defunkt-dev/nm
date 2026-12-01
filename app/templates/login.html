@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+<div class="max-w-md mx-auto mt-16">
+  <div class="flex items-center gap-2 justify-center mb-6">
+    <span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white font-semibold">n</span>
+    <span class="text-xl font-semibold">nestmed</span><span class="text-slate-400 text-xl">· Coding Workflow</span>
+  </div>
+  <div class="card">
+    <div class="card-b space-y-4">
+      {% if error %}<div class="rounded-lg bg-rose-50 text-rose-800 ring-1 ring-rose-200 px-3 py-2 text-sm">{{ error }}</div>{% endif %}
+      <form method="post" action="/login" class="space-y-4">
+        <div><label class="label" for="email">Email</label>
+          <input class="input" id="email" name="email" type="email" autocomplete="username" required value="{{ email or '' }}"></div>
+        <div><label class="label" for="password">Password</label>
+          <input class="input" id="password" name="password" type="password" autocomplete="current-password" required></div>
+        <button class="btn btn-primary w-full justify-center">Log in</button>
+      </form>
+      <p class="text-xs text-slate-500">Demo accounts: {% for k, n in users %}<code>{{ k }}@nestmed.demo</code>{% if not loop.last %}, {% endif %}{% endfor %}. Each has a private copy of the demo data.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

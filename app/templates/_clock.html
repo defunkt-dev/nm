@@ -1,0 +1,15 @@
+{% macro clock_chip(c) -%}
+{%- if c.state == 'not_started' -%}
+<span class="chip bg-slate-100 text-slate-500">⏱ Not started</span>
+{%- elif c.state == 'stopped' -%}
+<span class="chip bg-emerald-50 text-emerald-700">✓ {{ c.label }}</span>
+{%- elif c.state == 'paused' -%}
+<span class="chip bg-amber-50 text-amber-800">⏸ {{ c.label }}</span>
+{%- elif c.overdue -%}
+<span class="chip bg-rose-100 text-rose-800">⏱ {{ c.label }} · {{ c.remaining_label }}</span>
+{%- elif c.due_soon -%}
+<span class="chip bg-orange-100 text-orange-800">⏱ {{ c.label }} · Due soon · {{ c.remaining_label }}</span>
+{%- else -%}
+<span class="chip bg-sky-50 text-sky-700">⏱ {{ c.label }} · {{ c.remaining_label }}</span>
+{%- endif -%}
+{%- endmacro %}
