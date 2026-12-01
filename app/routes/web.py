@@ -32,7 +32,9 @@ router = APIRouter()
 
 # ------------------------------------------------------------------ helpers
 def flash(request: Request, msg: str, kind: str = "ok") -> None:
-    request.session.setdefault("flash", []).append([kind, msg])
+    # Reassign (don't append in place): the session only saves when a key is set, so an in-place append to an
+    # already-pending list was silently lost.
+    request.session["flash"] = [*request.session.get("flash", []), [kind, msg]]
 
 
 def back(request: Request, default: str = "/") -> RedirectResponse:
@@ -93,6 +95,8 @@ def guard(fn):
 
     @functools.wraps(fn)
     async def wrapper(request: Request, *a, **kw):
+        with db.session_scope() as s:      # authentication first, before any input is read or validated
+            current(request, s)
         try:
             return await fn(request, *a, **kw)
         except StaleError as e:
@@ -399,11 +403,16 @@ def chart_status(request: Request, visit_id: int):
 
 @router.post("/visits/{visit_id}/codes/check")
 async def codes_check(request: Request, visit_id: int):
-    body = await request.json()
-    with db.session_scope() as s:
+    with db.session_scope() as s:                 # check login and access before reading the body
         ctx = current(request, s)
         visit = load_visit(s, ctx, visit_id)
         notes = all_notes_text(s, visit)
+    try:
+        body = await request.json()
+    except ValueError:
+        return JSONResponse({"error": "invalid JSON"}, status_code=400)
+    if not isinstance(body, dict):
+        return JSONResponse({"error": "expected an object"}, status_code=400)
     codes = [str(c) for c in (body.get("codes") or [])][:50]
     infos = []
     for c in codes:

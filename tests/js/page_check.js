@@ -21,5 +21,6 @@ setTimeout(() => {
     errors, editor: !!(w.CodeEditor && w.CodeEditor.opts),
     rows: w.document.querySelectorAll('.code-row').length, submitted,
     hold: !!w.document.getElementById('hold-builder'), docview: !!w.DocView,
+    search: !!w.document.getElementById('code-search'),
   }));
 }, 300);

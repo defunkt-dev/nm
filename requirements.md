@@ -361,7 +361,7 @@ Plan and task breakdown live in `plan.md`; tasks reference the IDs below (e.g. `
 - **R-AI-08** Stuck `PROCESSING` (e.g. server restart mid-run) is detected on startup / after **10 min** and re-queued (10, not 5: one AI step can legitimately take up to ~6 min with timeout + retry; decision Q40).
 
 ### 16.4 Platform
-- **R-PLAT-01** Python + FastAPI; server-rendered pages (Jinja) styled with Tailwind; small JS (htmx + drag-reorder). One app, one deploy.
+- **R-PLAT-01** Python + FastAPI; server-rendered pages (Jinja) styled with Tailwind; small plain JS with no dependencies (code editor, own drag-to-reorder, hold builder, document viewer; htmx and SortableJS were dropped, Q37). One app, one deploy. No public API docs pages.
 - **R-PLAT-02** Database: **Neon Postgres** in production (`DATABASE_URL`); local dev & tests use SQLite.
 - **R-PLAT-03** Files stored **in Postgres** (bytea), not S3.
 - **R-PLAT-04** Hosting: **Render** web service, free plan, region **Virginia** (matches Neon US East 1), deployed via `render.yaml` Blueprint from GitHub `defunkt-dev/nm`.

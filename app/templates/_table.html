@@ -46,7 +46,7 @@
         {% if 'agency' in cols %}<td class="text-slate-500">{{ agency_names[v.agency_id] }}</td>{% endif %}
         <td class="font-medium">{{ v.patient.name }}<div class="text-xs text-slate-400 font-normal">{{ v.patient.mrn }}</div></td>
         <td>{{ v.visit_type }} · {{ fmt_date(v.soc_date) }}
-          {% if v.recode and v.status == Status.CODER_REVIEW %}<span class="chip bg-fuchsia-50 text-fuchsia-700">Re-code</span>{% endif %}
+          {% if v.status == Status.CODER_REVIEW %}{% if v.recode %}<span class="chip bg-fuchsia-50 text-fuchsia-700">Re-code</span>{% else %}<span class="chip bg-sky-50 text-sky-700">New</span>{% endif %}{% endif %}
           {% if v.check_manually %}<span class="chip bg-rose-50 text-rose-700">Check F2F</span>{% endif %}
           {% if v.code_manually %}<span class="chip bg-rose-50 text-rose-700">Code manually</span>{% endif %}</td>
         <td>{{ v.branch.name if v.branch else '—' }}</td>

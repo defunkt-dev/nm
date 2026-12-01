@@ -31,7 +31,8 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Nestmed Coding Workflow", lifespan=lifespan)
+app = FastAPI(title="Nestmed Coding Workflow", lifespan=lifespan,
+              docs_url=None, redoc_url=None, openapi_url=None)   # no public API docs
 app.add_middleware(SessionMiddleware, secret_key=config.SESSION_SECRET, max_age=12 * 3600,
                    https_only=config.IS_PROD, same_site="lax", session_cookie="nm_session")
 app.mount("/static", StaticFiles(directory=str(config.BASE_DIR / "app" / "static")), name="static")

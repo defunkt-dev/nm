@@ -68,13 +68,15 @@ def fresh(app_url):
 def ui(page, fresh):
     """Logged-in page helper."""
     page.set_default_timeout(15000)
-    page.on("dialog", lambda d: d.accept())          # confirm() prompts (submit nurse notes, reset)
-    return UI(page, fresh)
+    ui = UI(page, fresh)
+    page.on("dialog", lambda d: d.accept() if ui.accept_dialogs else d.dismiss())   # confirm() prompts
+    return ui
 
 
 class UI:
     def __init__(self, page, base):
         self.page, self.base = page, base
+        self.accept_dialogs = True
 
     def go(self, path):
         self.page.goto(self.base + path)

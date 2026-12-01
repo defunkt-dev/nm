@@ -163,3 +163,47 @@ def test_manager_all_agencies_paginated_and_read_only(ui):
     expect(p.locator("text=read-only")).to_be_visible()
     expect(p.locator("#approve-btn")).to_have_count(0)
     expect(p.locator("#code-search")).to_have_count(0)
+
+
+def test_viewer_closes_with_x_and_click_outside_and_has_new_tab_link(ui):
+    ui.login()
+    p = ui.page
+    ui.open_patient("Harold Brennan")
+    viewer = p.locator("#docview")
+    p.click("button:has-text('Expand')")
+    expect(p.locator("#docview-tab")).to_have_attribute("href", re.compile(r"^/documents/\d+$"))
+    p.click("#docview button[aria-label='Close']")
+    expect(viewer).to_be_hidden()
+    p.click("button:has-text('Expand')")
+    expect(viewer).to_be_visible()
+    p.mouse.click(5, 5)                                         # backdrop, outside the dialog
+    expect(viewer).to_be_hidden()
+
+
+def test_reset_confirmation_cancel_keeps_data(ui):
+    ui.login()
+    p = ui.page
+    ui.open_patient("Evelyn Marsh")
+    p.click("text=Use sample text")
+    p.click("button:has-text('Save draft')")
+    ui.accept_dialogs = False                                   # press "Cancel" on the reset prompt
+    p.click("header summary")
+    p.get_by_role("button", name="Reset demo data").click()
+    ui.open_patient("Evelyn Marsh")
+    expect(p.locator("#notes")).not_to_have_value("")           # draft still there: nothing was reset
+
+
+def test_layout_works_at_1280px_without_horizontal_scroll(ui):
+    p = ui.page
+    p.set_viewport_size({"width": 1280, "height": 900})
+    ui.login()
+    for path in ["/agency?tab=all", "/dashboard"]:
+        ui.go(path)
+        assert p.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), path
+    ui.open_patient("Harold Brennan")
+    assert p.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    ui.role("Coder")
+    ui.open_patient("Harold Brennan")
+    assert p.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    ui.role("Manager")
+    assert p.evaluate("document.documentElement.scrollWidth <= window.innerWidth")

@@ -51,7 +51,7 @@ def test_qa_editor_starts(client, tmp_path):
     client.post(f"/visits/{vid}/codes", data={"version": ver, "action": "approve", "codes_json": '[{"code":"E11.42"}]'})
     role(client, "QA")
     r = run_page(client.get(f"/visits/{vid}").text, tmp_path)
-    assert r["errors"] == [] and r["editor"] and json.loads(r["submitted"])[0]["code"] == "E11.42"
+    assert r["errors"] == [] and r["editor"] and r["search"] and json.loads(r["submitted"])[0]["code"] == "E11.42"
 
 
 def test_missing_code_list_never_wipes_codes(client):
