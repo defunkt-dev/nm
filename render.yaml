@@ -31,3 +31,5 @@ services:
         sync: false
       - key: PASSWORD_DS
         sync: false
+      - key: PASSWORD_E2E        # hidden automated-test account used by scripts/smoke.py
+        sync: false

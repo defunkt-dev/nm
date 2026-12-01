@@ -76,6 +76,7 @@ cp .env.example .env        # fill in the values (see below)
 | `PASSWORD_MO`, `PASSWORD_KIT`, `PASSWORD_BARAK`, `PASSWORD_OSAMA`, `PASSWORD_DS` | Demo passwords |
 | `USE_REMOTE_DB` | Optional, `1` = use `DATABASE_URL` locally |
 | `DISABLE_WORKER` | Optional, `1` = don't start the background worker (tests) |
+| `PASSWORD_E2E` | Optional: creates the hidden test account `e2e@nestmed.demo` used by `scripts/smoke.py` |
 
 ## Tests
 
@@ -83,11 +84,21 @@ cp .env.example .env        # fill in the values (see below)
 .venv/bin/pip install -r requirements-dev.txt                   # test tools (Playwright etc.)
 .venv/bin/python -m playwright install chromium                 # browser for the real-browser tests
 (cd tests/js && npm ci)                                         # jsdom for the browser-level tests
-.venv/bin/python -m pytest -q                                   # all 84 tests (~1 min)
+.venv/bin/python -m pytest -q                                   # all 85 tests (~1 min)
 .venv/bin/python -m pytest tests/e2e --headed                   # watch the real-browser tests in Chrome
 .venv/bin/python -m pytest --cov=app --cov-report=term-missing  # coverage
 .venv/bin/python scripts/eval_claude.py --runs 3                # real Claude on the demo cases (costs cents)
 ```
+
+**Live-site smoke test** (run before a demo or after a deploy; ~1 minute, real Claude, a few cents):
+
+```bash
+.venv/bin/python scripts/smoke.py                 # wakes the site, checks all logins, runs one full live flow
+.venv/bin/python scripts/smoke.py --skip-flow     # logins and pages only, no AI calls
+```
+
+It changes data only in the hidden test account `e2e@nestmed.demo` (needs `PASSWORD_E2E` in `.env` and on Render),
+which it resets before and after. That account isn't shown in the Manager view or on the login page.
 
 **CI:** [GitHub Actions](.github/workflows/ci.yml) runs every test, including the real-browser suite in headless
 Chromium, on each push to `main`. No secrets: tests use a throwaway database, the stand-in AI and test-only passwords.

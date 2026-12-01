@@ -334,10 +334,10 @@ reproduces the committed files exactly. The grouper table used is version 07.2.2
 | Server-side end-to-end | Every flow through the real routes and database with the stand-in AI; security / tenancy; lists, exports |
 | Browser-level | jsdom loads the real Coder / QA pages with the real scripts and checks the editor starts and submits |
 | Real-browser end-to-end | Playwright + Chromium against a separate app process (throwaway SQLite, stand-in AI, test passwords): login and menu, tabs / search / filter, nurse submit → background processing, coder search + drag + unacceptable-primary block + Make primary + approve, hold builder, agency PDF upload, QA edit → score → ready to bill, document viewer, Manager pagination + read-only (`tests/e2e/`) |
-| Live | `scripts/eval_claude.py` (real Claude, manual); ad-hoc smoke test of the hosted site |
+| Live | `scripts/smoke.py`: wakes the site, checks all logins, runs one full real-Claude flow to ready to bill in the hidden `e2e@` test account (reset before and after); `scripts/eval_claude.py` (real Claude quality check on the demo cases) |
 
-84 tests. CI: GitHub Actions runs all of them on every push to `main` (`.github/workflows/ci.yml`), Python 3.13 like
-Render, traces and screenshots uploaded on failure. Not yet: saved live-site smoke script.
+85 tests. CI: GitHub Actions runs all of them on every push to `main` (`.github/workflows/ci.yml`), Python 3.13 like
+Render, traces and screenshots uploaded on failure. Smoke test: `scripts/smoke.py` (17 checks).
 
 ## 14. Limits and what would change for production
 

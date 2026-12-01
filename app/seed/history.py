@@ -22,6 +22,7 @@ AGENCY_NAMES = {
     "barak": "Riverbend Home Health",
     "osama": "Bluebonnet Home Health",
     "ds": "Cedar Valley Home Care",
+    "e2e": "E2E Test Agency (automated)",
 }
 
 BRANCHES = [

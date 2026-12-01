@@ -6,6 +6,8 @@ Back to [README](README.md) · What and why: [WRITEUP.md](WRITEUP.md) · How it 
 
 ## Before the demo (2 minutes)
 
+- [ ] Run `.venv/bin/python scripts/smoke.py` (~1 minute). It wakes the site and checks every login plus one full live
+      flow, using the hidden test account only. Expect **17/17 checks passed — ALL GOOD**.
 - [ ] Open the site **2–3 minutes early** (free hosting sleeps; first load can take ~1 minute).
 - [ ] Log in, open the user menu (top right) → **Reset demo data**.
 - [ ] Check **Agency → Visits**: "Action needed (2)" shows Walter Hensley (on hold) and Evelyn Marsh (awaiting nurse notes).

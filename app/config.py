@@ -42,6 +42,15 @@ USERS = [
     ("ds", "DS"),
 ]
 
+# Optional automated-test account for the live smoke test (scripts/smoke.py). Created only when PASSWORD_E2E is set;
+# hidden from the Manager view, dashboards across agencies and the login page.
+TEST_USER = ("e2e", "E2E Test")
+TEST_USER_KEYS = {"e2e"}
+
 
 def user_password(key: str) -> str:
     return os.getenv(f"PASSWORD_{key.upper()}", "")
+
+
+def all_users() -> list[tuple[str, str]]:
+    return USERS + ([TEST_USER] if user_password(TEST_USER[0]) else [])

@@ -92,7 +92,7 @@ Full list with IDs: [requirements.md §17](requirements.md#17-questions--decisio
 
 ## 7. Quality evidence
 
-- **84 automated tests, run by GitHub Actions on every push**: rules, clock (weekends, holds, daylight saving), worker
+- **85 automated tests, run by GitHub Actions on every push**: rules, clock (weekends, holds, daylight saving), worker
   recovery, Claude connection with a faked API, every flow end to end on the server, tenant security, browser-level
   editor checks, and a **real-browser suite (Playwright + Chromium)** that clicks through the demo path.
 - **Claude evaluation:** 15 of 15 runs on the demo cases landed on the intended flow (3 runs × 5 cases).

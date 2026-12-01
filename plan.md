@@ -21,7 +21,8 @@ Demo: **2026-12-01**. Project folder: `/Users/dscs/interview-2/nm`. Repo: `git@g
 | 14 Tests | ✅ 36 passing (rolling) |
 | 15 Deploy | ✅ Live 2026-12-01 at https://nestmed-coding-workflow.onrender.com — 5 logins verified, full live Claude flow to Ready to bill, reset 1.5s |
 | 16 Docs | ✅ README, ARCHITECTURE, DATA_MODEL, WRITEUP, DEMO — all cross-linked |
-| E2E + CI | ✅ Playwright real-browser suite (9 tests) + GitHub Actions running all 84 tests on push |
+| E2E + CI | ✅ Playwright real-browser suite (9 tests) + GitHub Actions running all 85 tests on push |
+| Smoke test | ✅ `scripts/smoke.py` (17 checks) using hidden `e2e@` account; needs `PASSWORD_E2E` on Render |
 | 17 Symptom ratings | ☐ To do (last) |
 
 ## 0. Ground rules for the build

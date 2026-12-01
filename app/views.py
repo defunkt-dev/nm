@@ -174,7 +174,10 @@ def metrics(s: Session, agency_ids: list[int], now=None, per_coder: bool = False
 
 
 def agencies(s: Session) -> list[Agency]:
-    return s.scalars(select(Agency).order_by(Agency.id)).all()
+    """Agencies shown in the Manager view: excludes the automated-test account's agency."""
+    from app.models import User
+    test_ids = select(User.agency_id).where(User.key.in_(config.TEST_USER_KEYS))
+    return s.scalars(select(Agency).where(Agency.id.not_in(test_ids)).order_by(Agency.id)).all()
 
 
 # ------------------------------------------------------------------ lists (R-LIST-02/03)

@@ -9,6 +9,7 @@ os.environ.pop("RENDER", None)
 os.environ.pop("USE_REMOTE_DB", None)
 for k in ["MO", "KIT", "BARAK", "OSAMA", "DS"]:
     os.environ[f"PASSWORD_{k}"] = f"pw-{k.lower()}"
+os.environ["PASSWORD_E2E"] = ""          # never pick up the real .env value; tests opt in explicitly
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

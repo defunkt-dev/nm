@@ -32,7 +32,8 @@ def app_url():
     tmp = tempfile.mkdtemp(prefix="nm-e2e-")
     env = {**os.environ,
            "LOCAL_DATABASE_URL": f"sqlite:///{tmp}/e2e.db", "AI_PROVIDER": "standin", "SESSION_SECRET": "e2e-secret",
-           "ANTHROPIC_API_KEY": "", "DATABASE_URL": "", "USE_REMOTE_DB": "", "RENDER": "", "DISABLE_WORKER": ""}
+           "ANTHROPIC_API_KEY": "", "DATABASE_URL": "", "USE_REMOTE_DB": "", "RENDER": "", "DISABLE_WORKER": "",
+           "PASSWORD_E2E": ""}
     for u in USERS:
         env[f"PASSWORD_{u.upper()}"] = f"e2e-{u}"
     log = open(Path(tmp) / "server.log", "w")

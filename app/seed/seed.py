@@ -49,7 +49,7 @@ def hash_pw(pw: str) -> str:
 
 def ensure_users() -> None:
     with db.session_scope() as s:
-        for key, name in config.USERS:
+        for key, name in config.all_users():
             user = s.scalar(select(User).where(User.key == key))
             pw = config.user_password(key)
             if user is None:
