@@ -832,3 +832,99 @@ def test_code_check_rejects_bad_body_cleanly(client):
     vid, _ = vis("v1")
     assert client.post(f"/visits/{vid}/codes/check", content=b"not json", headers={"content-type": "application/json"}).status_code == 400
     assert client.post(f"/visits/{vid}/codes/check", json=["I10"]).status_code == 400
+
+
+
+# ================================================================ second review: critical fixes
+def test_codes_without_physician_evidence_are_never_coded(client):
+    """R-STEP3-02 / R-STEP3-03 enforced by the app, not just the prompt."""
+    from app.pipeline import apply_results
+    from app.workflow import transition
+    login(client)
+    vid, _ = vis("v4")
+    with db.session_scope() as s:
+        v = s.get(Visit, vid)
+        transition(s, v, Status.PROCESSING)
+        soc = v.soc_date.isoformat()
+        f2f = {"readable": True, "signed": True, "signature_date": soc, "f2f_date": soc, "primary_diagnosis": "HF",
+               "secondary_diagnoses": [{"text": "HTN", "quote": ""}], "home_care_recommended": True}
+        apply_results(s, v, {"provider": "t", "model": "", "has_physician_doc": True, "step2": f2f, "step2_error": "",
+                             "step3_error": "", "doc_titles": ["Physician note"], "step3": {"nurse_only_conditions": [], "codes": [
+                                 {"code": "I50.9", "evidence": [{"source": "physician", "document": 1, "quote": "HF"}]},
+                                 {"code": "J44.9", "evidence": [{"source": "nurse", "document": None, "quote": "uses albuterol"}]},
+                                 {"code": "I10", "evidence": []}]}})
+    with db.session_scope() as s:
+        ctx = chart_context(s, s.get(Visit, vid), "CODER")
+        assert [c["code"] for c in ctx["working"]] == ["I50.9"]
+        nurse_only = {f.code: f.quote for f in ctx["nurse_only"]}
+        assert nurse_only == {"J44.9": "uses albuterol", "I10": ""}
+
+
+def test_production_never_uses_the_default_session_secret():
+    code = "from app import config; print(config.IS_PROD, config.SESSION_SECRET == 'dev-only-secret-change-me', len(config.SESSION_SECRET))"
+    env = {k: v for k, v in os.environ.items() if k != "SESSION_SECRET"}
+    out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env={**env, "RENDER": "true"}, capture_output=True, text=True)
+    is_prod, is_default, length = out.stdout.split()
+    assert is_prod == "True" and is_default == "False" and int(length) >= 40
+    out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env={**env, "RENDER": "true", "SESSION_SECRET": "s3cret"},
+                         capture_output=True, text=True)
+    assert out.stdout.split()[1] == "False" and out.stdout.split()[2] == "6"
+
+
+def test_reset_leaves_other_sandboxes_exactly_as_they_were(client):
+    with db.session_scope() as s:
+        kit = s.scalar(select(User).where(User.key == "kit"))
+        kit_v1 = s.scalar(select(Visit).where(Visit.agency_id == kit.agency_id, Visit.seed_key == "v1")).id
+    login(client, "kit")
+    role(client, "CODER")
+    client.post(f"/visits/{kit_v1}/codes", data={"version": st(kit_v1)[1], "action": "approve", "codes_json": cj("E11.42")})
+    assert st(kit_v1)[0] == Status.QA_REVIEW
+    kit_events = [(e.id, e.type) for e in events(kit_v1)]
+    login(client, "mo")
+    assert client.post("/reset").status_code == 303
+    assert st(kit_v1)[0] == Status.QA_REVIEW and [(e.id, e.type) for e in events(kit_v1)] == kit_events
+
+
+
+def test_dashboard_scoped_to_own_agency(client):
+    login(client)
+    for r in ("AGENCY", "CODER", "QA"):
+        role(client, r)
+        assert "of 22 charts" in client.get("/dashboard").text, r
+
+
+def test_hold_sources_recorded(client, drain):
+    login(client)
+    v1, ver = vis("v1")
+    role(client, "CODER")
+    client.post(f"/visits/{v1}/hold", data={"version": ver, "items_json": json.dumps([{"reason": "OTHER", "note": "x"}])})
+    v3, _ = vis("v3")
+    with db.session_scope() as s:
+        assert s.scalar(select(Hold).where(Hold.visit_id == v1)).source == "CODER"
+        assert s.scalar(select(Hold).where(Hold.visit_id == v3)).source == "AI"
+
+
+def test_no_claim_feature(client):
+    from app.routes.web import router
+    assert not [r.path for r in router.routes if "claim" in r.path.lower()]
+    login(client)
+    role(client, "CODER")
+    v1, _ = vis("v1")
+    assert "Claim" not in client.get("/coder").text and "Claim" not in client.get(f"/visits/{v1}").text
+
+
+def test_session_secret_fallbacks_in_process(monkeypatch):
+    import importlib
+    import dotenv
+    monkeypatch.delenv("SESSION_SECRET", raising=False)
+    monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **k: None)   # don't pick up the local .env during reload
+    try:
+        monkeypatch.setenv("RENDER", "true")
+        importlib.reload(config)
+        assert config.IS_PROD and config.SESSION_SECRET != "dev-only-secret-change-me" and len(config.SESSION_SECRET) >= 40
+        monkeypatch.delenv("RENDER")
+        importlib.reload(config)
+        assert not config.IS_PROD and config.SESSION_SECRET == "dev-only-secret-change-me"
+    finally:
+        monkeypatch.undo()
+        importlib.reload(config)

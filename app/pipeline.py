@@ -152,6 +152,13 @@ def apply_results(s: Session, visit: Visit, bundle: dict, now=None) -> None:
             ev = [{"source": e.get("source"), "quote": e["quote"],
                    "document": "Nurse visit notes" if e.get("source") == "nurse" else doc_title(bundle, e.get("document"))}
                   for e in (c.get("evidence") or []) if isinstance(e, dict) and e.get("quote")]
+            if not any(e.get("source") == "physician" for e in ev):
+                # R-STEP3-02: only physician-confirmed diagnoses are coded. Enforced here, not just in the prompt.
+                nurse_q = next((e["quote"] for e in ev if e.get("source") == "nurse"), "")
+                s.add(CodeFlag(visit_id=visit.id, round=rnd, kind="nurse_only", code=info.dotted,
+                               text=f"{info.description} ({info.dotted})", quote=nurse_q))
+                seen.discard(info.code)
+                continue
             if not any(e.get("source") == "nurse" for e in ev):
                 s.add(CodeFlag(visit_id=visit.id, round=rnd, kind="no_nurse_evidence", code=info.dotted,
                                text=f"{info.dotted}: no supporting evidence in the nurse notes (physician-confirmed).",

@@ -22,8 +22,18 @@ AI_PROVIDER = os.getenv("AI_PROVIDER", "claude" if ANTHROPIC_API_KEY else "stand
 AI_TIMEOUT_SECONDS = float(os.getenv("AI_TIMEOUT_SECONDS", "90"))
 AI_RETRY_DELAY_SECONDS = float(os.getenv("AI_RETRY_DELAY_SECONDS", "2"))   # pause before the one retry
 
-SESSION_SECRET = os.getenv("SESSION_SECRET", "dev-only-secret-change-me")
 IS_PROD = bool(os.getenv("RENDER"))
+SESSION_SECRET = os.getenv("SESSION_SECRET") or ""
+if not SESSION_SECRET:
+    if IS_PROD:
+        # Never sign production cookies with a known key. A random one is safe; sessions just reset on restart.
+        import logging
+        import secrets as _secrets
+
+        SESSION_SECRET = _secrets.token_urlsafe(48)
+        logging.getLogger("config").warning("SESSION_SECRET not set: using a random per-process secret")
+    else:
+        SESSION_SECRET = "dev-only-secret-change-me"
 
 TZ = ZoneInfo("America/Chicago")  # US Central, R-TAT-03 / R-PLAT-13
 

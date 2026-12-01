@@ -82,7 +82,7 @@ Plan and task breakdown live in `plan.md`; tasks reference the IDs below (e.g. `
 ## 4. Users, roles, accounts
 
 ### 4.1 Accounts
-- **R-AUTH-01** Exactly 5 login accounts: Mo, Kit, Barak, Osama, DS. Email + password. Emails: `mo@nestmed.demo`, `kit@nestmed.demo`, `barak@nestmed.demo`, `osama@nestmed.demo`, `ds@nestmed.demo`.
+- **R-AUTH-01** Exactly 5 login accounts for people: Mo, Kit, Barak, Osama, DS (plus the hidden automated-test account `e2e@nestmed.demo`, created only when PASSWORD_E2E is set; not shown on the login page or in the Manager view). Email + password. Emails: `mo@nestmed.demo`, `kit@nestmed.demo`, `barak@nestmed.demo`, `osama@nestmed.demo`, `ds@nestmed.demo`.
 - **R-AUTH-02** Passwords set by us (Claude) and given to the user to share. Passwords are **never committed to git**; provided via environment variables on Render / `.env` locally.
 - **R-AUTH-03** Passwords stored hashed (bcrypt or argon2). Never stored or logged in plain text.
 - **R-AUTH-04** Login page with email + password; error message on wrong credentials (does not reveal which field was wrong).

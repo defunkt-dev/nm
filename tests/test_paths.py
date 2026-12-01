@@ -273,7 +273,8 @@ def test_ai_codes_capped_at_25_and_bad_nurse_only_entries_skipped(client):
         f2f = {"readable": True, "signed": True, "signature_date": v.soc_date.isoformat(), "f2f_date": v.soc_date.isoformat(),
                "primary_diagnosis": "x", "secondary_diagnoses": [{"text": "y", "quote": ""}], "home_care_recommended": True}
         apply_results(s, v, {"provider": "t", "model": "", "has_physician_doc": True, "step2": f2f, "step2_error": "",
-                             "step3": {"codes": [{"code": c, "evidence": []} for c in many],
+                             "step3": {"codes": [{"code": c, "evidence": [{"source": "physician", "document": 1, "quote": "dx"}]}
+                                                 for c in many],
                                        "nurse_only_conditions": ["not a dict", {"quote": "no condition"}, {"condition": "COPD"}]},
                              "step3_error": ""})
     with db.session_scope() as s:
