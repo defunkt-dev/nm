@@ -7,7 +7,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 
 from app import config
-from app.models import HOLD_REASON_LABEL, Role, Status
+from app.models import HOLD_REASON_LABEL, VISIT_TYPES, Role, Status
 from app.views import local
 
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent / "templates"))
@@ -31,13 +31,39 @@ def status_badge(status: str) -> Markup:
     )
 
 
+def qs(request: Request, **overrides) -> str:
+    """Current query string with overrides (None removes a key). Changing filters resets to page 1."""
+    from urllib.parse import urlencode
+
+    params = dict(request.query_params)
+    if any(k not in ("page",) for k in overrides):
+        params.pop("page", None)
+    for k, v in overrides.items():
+        if v is None or v == "":
+            params.pop(k, None)
+        else:
+            params[k] = str(v)
+    return "?" + urlencode(params) if params else "?"
+
+
+def dur(seconds: float, long: bool = False) -> str:
+    """Hours (and days for long spans) from seconds, e.g. 36h, 45m, 6d 6h (150h)."""
+    h = seconds / 3600
+    if h < 1:
+        return f"{seconds / 60:.0f}m"
+    if long and h >= 24:
+        d, rem = divmod(h, 24)
+        return f"{d:.0f}d {rem:.0f}h ({h:.0f}h)"
+    return f"{h:.1f}h" if h < 10 else f"{h:.0f}h"
+
+
 def fmt_date(d) -> str:
     return d.strftime("%m/%d/%Y") if d else ""
 
 
 templates.env.globals.update(
     Status=Status, Role=Role, status_badge=status_badge, local=local, fmt_date=fmt_date,
-    HOLD_REASON_LABEL=HOLD_REASON_LABEL, config=config,
+    HOLD_REASON_LABEL=HOLD_REASON_LABEL, config=config, qs=qs, dur=dur, VISIT_TYPES=VISIT_TYPES,
 )
 
 

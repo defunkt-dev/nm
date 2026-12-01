@@ -1,0 +1,17 @@
+{% macro trend_table(trend, show_coders) %}
+<div class="card mt-4">
+  <div class="card-h">Weekly QA accuracy <span class="text-xs font-normal text-slate-500">average score per week (target 98) · (n) = charts audited that week{% if show_coders %} · by coder is internal only{% endif %}</span></div>
+  <div class="overflow-x-auto">
+  <table class="t">
+    <thead><tr><th>Week of</th>{% for w in trend.weeks %}<th class="text-right">{{ w.strftime('%b %d') }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% macro cell(x) %}{% if x %}<td class="text-right {% if x[0] < 98 %}text-rose-700 font-medium{% else %}text-emerald-700{% endif %}">{{ '%.1f'|format(x[0]) }} <span class="text-xs text-slate-400">({{ x[1] }})</span></td>{% else %}<td class="text-right text-slate-300">—</td>{% endif %}{% endmacro %}
+      <tr class="font-medium"><td>All coders</td>{% for x in trend.overall %}{{ cell(x) }}{% endfor %}</tr>
+      {% if show_coders %}{% for c, xs in trend.coders.items() %}
+      <tr><td class="text-slate-600">{{ c }}</td>{% for x in xs %}{{ cell(x) }}{% endfor %}</tr>
+      {% endfor %}{% endif %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endmacro %}

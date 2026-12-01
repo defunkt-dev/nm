@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% from "_clock.html" import clock_chip %}
+{% from "_table.html" import filters, visits_table %}
 {% block title %}Visits{% endblock %}
 {% block content %}
-<div class="flex items-end justify-between mb-5">
+<div class="flex items-end justify-between mb-4">
   <div>
     <h1 class="text-xl font-semibold">Visits</h1>
     <p class="text-sm text-slate-500">{{ ctx.user.agency.name }} · everything sent to Nestmed for coding</p>
@@ -10,52 +10,43 @@
   <a href="/agency/visits/new" class="btn btn-primary">+ New visit</a>
 </div>
 
-<section class="mb-6">
-  <h2 class="text-sm font-semibold text-slate-700 mb-2">Action needed <span class="text-slate-400 font-normal">({{ action|length }})</span></h2>
+<div class="flex gap-1 border-b border-slate-200 mb-4 text-sm">
+  <a href="?tab=action" class="px-4 py-2 -mb-px border-b-2 {% if tab == 'action' %}border-indigo-600 text-indigo-700 font-medium{% else %}border-transparent text-slate-500 hover:text-slate-800{% endif %}">
+    Action needed <span class="ml-1 chip {% if action %}bg-amber-100 text-amber-800{% else %}bg-slate-100 text-slate-500{% endif %}">{{ action|length }}</span></a>
+  <a href="?tab=all" class="px-4 py-2 -mb-px border-b-2 {% if tab == 'all' %}border-indigo-600 text-indigo-700 font-medium{% else %}border-transparent text-slate-500 hover:text-slate-800{% endif %}">
+    All visits <span class="ml-1 chip bg-slate-100 text-slate-500">{{ total }}</span></a>
+</div>
+
+{% if tab == 'action' %}
   {% if not action %}
     <div class="card card-b text-sm text-slate-500">Nothing needs your attention right now.</div>
   {% else %}
-  <div class="grid gap-3 md:grid-cols-2">
-    {% for v in action %}
-    <a href="/visits/{{ v.id }}" class="card card-b block hover:ring-2 hover:ring-indigo-200">
-      <div class="flex items-center justify-between">
-        <div class="font-medium">{{ v.patient.name }} <span class="text-slate-400 font-normal">· {{ v.visit_type }} · {{ fmt_date(v.soc_date) }}</span></div>
-        {{ status_badge(v.status) }}
+  <div class="card divide-y divide-slate-100">
+    {% for v in action %}{% set h = holds.get(v.id) %}
+    <a href="/visits/{{ v.id }}" class="flex gap-4 px-4 py-3 hover:bg-slate-50">
+      <div class="w-56 shrink-0">
+        <div class="font-medium">{{ v.patient.name }}</div>
+        <div class="text-xs text-slate-500">{{ v.visit_type }} · {{ fmt_date(v.soc_date) }} · {{ v.branch.name if v.branch else '—' }}</div>
       </div>
-      {% if v.status == Status.ON_HOLD and holds.get(v.id) %}
-        <ul class="mt-2 text-sm text-amber-900 list-disc pl-5">
-          {% for it in holds[v.id].items %}<li><span class="font-medium">{{ HOLD_REASON_LABEL[it.reason] }}:</span> {{ it.note }}</li>{% endfor %}
-        </ul>
-        <p class="mt-2 text-xs text-slate-500">Hold sent {{ local(holds[v.id].sent_at) }} · Nestmed's clock is paused until you respond.</p>
-      {% else %}
-        <p class="mt-2 text-sm text-slate-600">Nurse notes not submitted yet. The turnaround clock starts when they are.</p>
-      {% endif %}
+      <div class="flex-1 text-sm">
+        {% if v.status == Status.ON_HOLD and h %}
+          <div class="font-medium text-amber-900">Hold: {{ h.items|length }} item{{ 's' if h.items|length > 1 }} needed</div>
+          <ul class="text-slate-700 list-disc pl-5">{% for it in h.items %}<li><span class="font-medium">{{ HOLD_REASON_LABEL[it.reason] }}:</span> {{ it.note }}</li>{% endfor %}</ul>
+        {% else %}
+          <div class="font-medium text-slate-800">Nurse notes not submitted</div>
+          <div class="text-slate-500">The 48-hour clock starts when they are.</div>
+        {% endif %}
+      </div>
+      <div class="w-48 shrink-0 text-right text-xs text-slate-500">
+        {{ status_badge(v.status) }}
+        <div class="mt-1">{% if h %}waiting since {{ local(h.sent_at) }}{% else %}created {{ local(v.created_at) }}{% endif %}</div>
+      </div>
     </a>
     {% endfor %}
   </div>
   {% endif %}
-</section>
-
-<section>
-  <h2 class="text-sm font-semibold text-slate-700 mb-2">All visits</h2>
-  <div class="card overflow-hidden">
-    <table class="t">
-      <thead><tr><th>Patient</th><th>Visit</th><th>Physician</th><th>Nurse</th><th>Status</th><th>Turnaround</th></tr></thead>
-      <tbody>
-        {% for v in visits %}
-        <tr class="cursor-pointer" onclick="location='/visits/{{ v.id }}'">
-          <td class="font-medium">{{ v.patient.name }}<div class="text-xs text-slate-400">{{ v.patient.mrn }}</div></td>
-          <td>{{ v.visit_type }} · {{ fmt_date(v.soc_date) }}</td>
-          <td>{{ v.physician_name }}</td>
-          <td>{{ v.nurse_name }}</td>
-          <td>{{ status_badge(v.status) }}</td>
-          <td>{{ clock_chip(clocks[v.id]) }}</td>
-        </tr>
-        {% else %}
-        <tr><td colspan="6" class="text-slate-500">No visits yet.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
+{% else %}
+  {{ filters(request, p, branches) }}
+  {{ visits_table(request, res, clocks, []) }}  {# Coded by / QA by hidden from agency (open question for customer) #}
+{% endif %}
 {% endblock %}

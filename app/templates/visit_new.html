@@ -20,6 +20,8 @@
     <div class="grid grid-cols-2 gap-3">
       <div><label class="label">Visit type</label><select class="input" name="visit_type">{% for t in visit_types %}<option>{{ t }}</option>{% endfor %}</select></div>
       <div><label class="label">SOC date</label><input class="input" type="date" name="soc_date" value="{{ today }}" required></div>
+      <div><label class="label">Branch</label><select class="input" name="branch_id" required>
+        {% for b in branches %}<option value="{{ b.id }}">{{ b.name }} — {{ b.contact_name }}</option>{% endfor %}</select></div>
       <div><label class="label">Physician</label><input class="input" name="physician_name" placeholder="e.g. Elena Ruiz, MD"></div>
       <div><label class="label">Assigned nurse</label><input class="input" name="nurse_name" placeholder="e.g. Amy Lindqvist, RN"></div>
     </div>

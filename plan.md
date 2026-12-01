@@ -8,6 +8,17 @@ Demo: **2026-12-01**. Project folder: `/Users/dscs/interview-2/nm`. Repo: `git@g
 
 ---
 
+## Status (2026-12-01)
+| Phase | State |
+|---|---|
+| 0–7 Setup → holds | ✅ Done (stand-in AI) |
+| 8 Real Claude | ☐ Next |
+| 9 QA · 10 EMR · 11 Dashboard/Manager · 11A Lists/branches/history · 11B UI review | ✅ Done |
+| 12 Seed/reset | ✅ Done, except 8.6 (save Claude results for Visits 1–3) |
+| 13 UI polish | ✅ Done; ongoing tweaks from review |
+| 14 Tests | ✅ 36 passing (rolling) |
+| 15 Deploy · 16 Docs · 17 Symptom ratings | ☐ To do |
+
 ## 0. Ground rules for the build
 
 1. **Vertical first.** Get one chart from Step 1 → Ready to bill end-to-end (stand-in AI, SQLite) before adding polish.
@@ -174,7 +185,26 @@ Per-phase hours below are *human-equivalent effort*, kept only to show relative 
 | 7.4 | Agency resolve: upload PDF and/or text + note; submit disabled until something provided; one submit for all items | R-HOLD-08..10, 13 | Docs attached as "Hold response" |
 | 7.5 | Resolve → clock resume, PROCESSING, re-run AI on all docs → new auto hold or CODER_REVIEW + Re-code | R-HOLD-11/12 | Visit 3: upload signed F2F → goes to coder |
 
-☐ **CHECKPOINT A** — full loop Steps 1–7 works locally with stand-in. Ask to commit + push.
+☐ **CHECKPOINT A** ✅ done 2026-11-30 (commit 3e23546). Review added Phase 11A.
+
+### Phase 11A — Lists, branches, history (added after Checkpoint A review) ✅ done 2026-11-30
+| # | Task | Refs | Done when |
+|---|---|---|---|
+| 11A.1 | Branch model (3 per agency, with contact); branch on visit; dropdown on new-visit form; branch + contact on holds | R-BRANCH-01/02 | Hold shows branch contact |
+| 11A.2 | Fictional agency names per sandbox; header "Name · Agency (your copy)" | R-TEN-05 | — |
+| 11A.3 | Shared table component: search, column sort, filters (status, type, branch, overdue/due soon), page-number pagination (25/page, server-side) on agency, coder, QA, manager lists | R-LIST-02/03 | Works with 20+ charts; query params keep state |
+| 11A.4 | Agency home tabs: Action needed (list, by urgency) / All visits | R-LIST-01 | Opens on the right tab |
+| 11A.5 | Columns: Branch, Received, Coded by, QA by (automatic) | R-LIST-03, R-AUTO-01 | — |
+| 11A.6 | Weekly QA trend on dashboard (per coder internal; overall for agency) | R-DASH-05 | Trend shows 6 weeks of seeded data |
+| 11A.7 | Seed 15–20 completed past charts per sandbox (stored results, varied branches/scores/holds) | R-SEED-05 | Reset restores them; no Claude calls |
+| 11A.8 | Tests: pagination/filter/search, tenant scope on lists, branch on hold, trend numbers | R-NF-04 | `pytest` green |
+
+(Checkpoint A scope: full loop Steps 1–7 locally with stand-in.)
+
+### Phase 11B — UI review changes ✅ done 2026-12-01
+Header (agency name + user menu, no product text), dropdown chevrons, no duplicate New-visit link, document Expand viewer,
+10-step stepper, turnaround card + computed breakdown beside the patient card (equal height), trend alignment/window fix,
+agency hides Coded by/QA by. Tests: 36 passing (incl. stepper states and breakdown balance across weekend + DST).
 
 ### Phase 8 — Real Claude (1.5 h)
 | # | Task | Refs | Done when |

@@ -99,3 +99,60 @@ def compute(events, now: datetime) -> Clock:
 
 def business_hours_since(start: datetime, now: datetime) -> float:
     return business_seconds(start, now) / 3600
+
+
+@dataclass
+class Breakdown:
+    received: datetime | None
+    finished: datetime | None
+    calendar_s: float      # received -> finished (or now)
+    nestmed_s: float       # clock running on weekdays (the 48h clock)
+    weekend_s: float       # clock running on Sat/Sun (not counted)
+    hold_s: float          # clock paused (any day)
+    holds: list            # [(paused_at, resumed_at | None, seconds)]
+
+    @property
+    def balanced(self) -> bool:
+        return abs(self.calendar_s - (self.nestmed_s + self.weekend_s + self.hold_s)) < 1
+
+
+def breakdown(events, now: datetime) -> Breakdown:
+    """Split received->finished calendar time into Nestmed time / weekends / on hold. Pure event-log computation."""
+    evs = sorted((e for e in events if e.clock), key=lambda e: (e.at, getattr(e, "id", 0)))
+    received = finished = None
+    state, since = "not_started", None
+    nestmed = weekend = hold = 0.0
+    holds = []
+    def run(a, b):
+        nonlocal nestmed, weekend
+        bs = business_seconds(a, b)
+        nestmed += bs
+        weekend += max(0.0, (b - a).total_seconds() - bs)
+    for e in evs:
+        if e.clock == "start" and state == "not_started":
+            state, since, received = "running", e.at, e.at
+        elif e.clock == "pause" and state == "running":
+            run(since, e.at)
+            state, since = "paused", e.at
+        elif e.clock == "resume" and state == "paused":
+            d = (e.at - since).total_seconds()
+            hold += d
+            holds.append((since, e.at, d))
+            state, since = "running", e.at
+        elif e.clock == "stop" and state in ("running", "paused"):
+            if state == "running":
+                run(since, e.at)
+            else:
+                d = (e.at - since).total_seconds()
+                hold += d
+                holds.append((since, e.at, d))
+            state, since, finished = "stopped", None, e.at
+    if state == "running":
+        run(since, now)
+    elif state == "paused":
+        d = (now - since).total_seconds()
+        hold += d
+        holds.append((since, None, d))
+    end = finished or now
+    calendar = (end - received).total_seconds() if received else 0.0
+    return Breakdown(received, finished, calendar, nestmed, weekend, hold, holds)

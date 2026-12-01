@@ -107,3 +107,24 @@ def test_tat_dst():
     start = datetime(2026, 10, 26, 5, 0)   # Mon 00:00 CDT
     end = datetime(2026, 11, 2, 6, 0)      # Mon 00:00 CST
     assert round(tat.business_seconds(start, end) / 3600) == 120
+
+
+def test_breakdown_adds_up_across_weekend_hold_and_dst():
+    # start Fri Oct 30 2026 10:00 CDT (15:00Z); hold Fri 14:00 CDT -> Tue Nov 3 09:00 CST (spans weekend + DST end);
+    # stop Tue 17:00 CST
+    evs = [ev(datetime(2026, 10, 30, 15, 0), "start"), ev(datetime(2026, 10, 30, 19, 0), "pause"),
+           ev(datetime(2026, 11, 3, 15, 0), "resume"), ev(datetime(2026, 11, 3, 23, 0), "stop")]
+    bd = tat.breakdown(evs, datetime(2026, 11, 10))
+    assert bd.balanced
+    assert round(bd.nestmed_s / 3600) == 12        # 4h Fri + 8h Tue
+    assert round(bd.weekend_s / 3600) == 0         # weekend fell inside the hold
+    assert round(bd.hold_s / 3600) == 92           # Fri 19:00Z -> Tue 15:00Z
+    assert round(bd.calendar_s / 3600) == 104
+    c = tat.compute(evs, datetime(2026, 11, 10))
+    assert round(c.elapsed_hours) == 12
+
+
+def test_breakdown_running_over_weekend():
+    evs = [ev(datetime(2026, 11, 27, 18, 0), "start")]          # Fri noon CT
+    bd = tat.breakdown(evs, datetime(2026, 11, 30, 18, 0))        # Mon noon CT
+    assert bd.balanced and round(bd.nestmed_s / 3600) == 24 and round(bd.weekend_s / 3600) == 48 and bd.hold_s == 0

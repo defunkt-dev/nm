@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% from "_metrics.html" import tiles %}
+{% from "_trend.html" import trend_table %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 <h1 class="text-xl font-semibold">Dashboard</h1>
 <p class="text-sm text-slate-500 mb-5">{{ scope }} · turnaround counts business hours (Mon–Fri, CT) and pauses during holds.</p>
 {{ tiles(m, show_coder=ctx.role in (Role.QA, Role.MANAGER)) }}
+{{ trend_table(trend, ctx.role in (Role.QA, Role.MANAGER)) }}
 {% endblock %}

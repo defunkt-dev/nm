@@ -12,8 +12,9 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app import config, db
-from app.models import (SCHEMA_VERSION, Agency, Base, Document, Event, Hold, Job, Meta, Patient, Status, User,
-                        Visit, utcnow)
+from app.models import (SCHEMA_VERSION, Agency, Base, Branch, Document, Event, Hold, Job, Meta, Patient, Status,
+                        User, Visit, utcnow)
+from app.seed.history import AGENCY_NAMES, BRANCHES, seed_history
 from app.pdfutil import make_pdf
 from app.seed import content
 from app.workflow import SYSTEM, Actor, log, transition
@@ -52,8 +53,11 @@ def ensure_users() -> None:
             user = s.scalar(select(User).where(User.key == key))
             pw = config.user_password(key)
             if user is None:
-                agency = Agency(name=f"{name}'s Agency")
+                agency = Agency(name=AGENCY_NAMES.get(key, f"{name}'s Agency"))
                 s.add(agency)
+                s.flush()
+                for bname, contact, phone in BRANCHES:
+                    s.add(Branch(agency_id=agency.id, name=bname, contact_name=contact, contact_phone=phone))
                 s.flush()
                 user = User(agency_id=agency.id, key=key, name=name, email=f"{key}@nestmed.demo",
                             password_hash=hash_pw(pw or secrets.token_urlsafe(24)))
@@ -125,7 +129,9 @@ def seed_agency(s: Session, agency_id: int, now: datetime | None = None) -> None
     now = now or utcnow()
     today = local_today(now)
     pre = _precomputed()
-    for spec in content.VISITS:
+    branch_ids = [b for b in s.scalars(select(Branch.id).where(Branch.agency_id == agency_id).order_by(Branch.id)).all()]
+    seed_history(s, agency_id, branch_ids, now)
+    for i, spec in enumerate(content.VISITS):
         soc, f2f, signed = visit_dates(spec, today)
         name, dob, mrn = spec["patient"]
         patient = Patient(agency_id=agency_id, name=name, dob=date.fromisoformat(dob), mrn=mrn)
@@ -135,7 +141,8 @@ def seed_agency(s: Session, agency_id: int, now: datetime | None = None) -> None
         created_at = (started or now) - timedelta(hours=3)
         visit = Visit(agency_id=agency_id, patient_id=patient.id, visit_type="SOC", soc_date=soc,
                       physician_name=spec["physician"], nurse_name=spec["nurse"], nurse_visit_date=soc,
-                      seed_key=spec["key"], created_at=created_at)
+                      seed_key=spec["key"], created_at=created_at, branch_id=branch_ids[i % len(branch_ids)],
+                      received_at=started)
         s.add(visit)
         s.flush()
         agency_actor = Actor("Agency staff", "AGENCY")

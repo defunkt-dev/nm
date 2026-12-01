@@ -1,0 +1,31 @@
+{% macro stepper(steps, agency_view=False) %}
+<div class="card mb-5 px-4 py-3">
+  <ol class="flex items-start">
+    {% for st in steps %}
+    {% set c = {
+      'done': 'bg-emerald-600 text-white ring-emerald-600',
+      'current': 'bg-indigo-600 text-white ring-indigo-200 ring-4',
+      'hold': 'bg-amber-500 text-white ring-amber-200 ring-4',
+      'failed': 'bg-rose-600 text-white ring-rose-200 ring-4',
+      'upcoming': 'bg-white text-slate-400 ring-slate-300',
+      'skipped': 'bg-slate-50 text-slate-300 ring-slate-200',
+      'optional': 'bg-white text-slate-300 ring-slate-200',
+      'bypassed': 'bg-slate-50 text-slate-400 ring-slate-300'}[st.state] %}
+    <li class="flex-1 flex flex-col items-center text-center relative" title="{{ st.tip }}{% if st.state == 'skipped' %} — not needed (no hold){% elif st.state == 'optional' %} — only if a hold is needed{% elif st.state == 'bypassed' %} — went straight to hold at Step 2; done in steps 6–7{% endif %}">
+      {% if not loop.first %}<span class="absolute top-4 right-1/2 w-full h-0.5 -z-0 {% if st.state in ('done','current','hold','failed') %}bg-emerald-300{% elif st.state == 'skipped' %}border-t-2 border-dashed border-slate-200 bg-transparent{% else %}bg-slate-200{% endif %}"></span>{% endif %}
+      <span class="relative z-10 inline-flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold ring-1 {{ c }}">
+        {% if st.state == 'done' %}✓{% elif st.state == 'bypassed' %}–{% elif st.state == 'hold' %}⏸{% elif st.state == 'failed' %}✕{% else %}{{ st.n }}{% endif %}
+      </span>
+      <span class="mt-1.5 text-[11px] leading-tight {% if st.state in ('current','hold','failed') %}font-semibold text-slate-900{% elif st.state in ('skipped','optional') %}text-slate-300{% elif st.state == 'bypassed' %}text-slate-400{% else %}text-slate-600{% endif %}">
+        {{ st.n }}. {{ st.label }}{% if st.count %} ×{{ st.count }}{% endif %}
+      </span>
+      {% if st.state == 'skipped' %}<span class="text-[10px] text-slate-300">not needed</span>{% endif %}
+      {% if st.state == 'optional' %}<span class="text-[10px] text-slate-300">if needed</span>{% endif %}
+      {% if st.state == 'bypassed' %}<span class="text-[10px] text-slate-400">via hold</span>{% endif %}
+      {% if st.state == 'hold' %}<span class="text-[10px] text-amber-700">{{ 'waiting on you' if agency_view else 'waiting on agency' }}</span>{% endif %}
+      {% if st.state == 'failed' %}<span class="text-[10px] text-rose-700">retry needed</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</div>
+{% endmacro %}

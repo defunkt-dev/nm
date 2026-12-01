@@ -299,6 +299,30 @@ Plan and task breakdown live in `plan.md`; tasks reference the IDs below (e.g. `
 - **R-DASH-03** Visibility: Agency sees overall QA score only; **per-coder QA scores visible to Manager/QA only** (spreadsheet: "do not share with branch or coders"). In a sandbox, "coder" = the tester acting as Coder.
 - **R-DASH-04** Manager can open any chart in any agency **read-only** (no buttons rendered; server rejects writes).
 
+## 15A. Lists, branches, history (added 2026-11-30, after Checkpoint A review)
+
+- **R-LIST-01** Agency home is a **tabbed view**: **"Action needed (n)" | "All visits (n)"**. Opens on Action needed when n > 0, otherwise All visits. Action needed is a **list** (not cards/carousel), sorted by urgency, each row saying what's needed and how long it has waited.
+- **R-LIST-02** Every chart table (agency, coder queue, QA queue, manager) has **search** (patient name / MRN), **sort** by any column, **filters** (status, visit type, branch, overdue / due soon), and **page-number pagination** (25 per page, server-side). Not cursor-based: lists are small and need jump-to-page + sorting.
+- **R-LIST-03** Columns include **Branch**, **Received** (date/time nurse notes were submitted = clock start), **Coded by**, **QA by**.
+- **R-BRANCH-01** Each agency has a **fixed list of 3 fictional branches**, each with a contact name, created with the demo data. No branch admin screen (later).
+- **R-BRANCH-02** Agency picks the branch when creating a visit (dropdown). Holds show the branch and its contact so it's clear who should respond.
+- **R-AUTO-01** **Received**, **Coded by** (user who clicks Approve), **QA by** (user who submits QA) are filled **automatically**; nobody types them.
+- **R-DASH-05** **Weekly QA trend**: average QA score per week, per coder, computed automatically from QA reviews (internal: QA/Manager only; agency sees the overall weekly average).
+- **R-SEED-05** Each sandbox also gets **15–20 past, completed charts** (spread over the previous ~6 weeks, fictional patients, fictional coder/QA staff names, mix of branches, some with past holds and varied QA scores) so tables, filters, pagination and trends show realistic data. These are built from stored results — no Claude calls on seed or reset.
+- **R-TEN-05** Each sandbox gets a **fictional agency name**; the header shows e.g. "DS · Sunrise Home Health (your copy)".
+
+## 15B. UI decisions from review (2026-11-30 / 12-01)
+
+- **R-UI-01** Header: logo + "nestmed" only (no "Coding Workflow" text). Right side: "Viewing as" role switcher, the sandbox's agency name, and a user badge menu ("DS ▾") holding name, email, "your private copy", **Reset demo data** and **Log out**.
+- **R-UI-02** Agency navigation: **Visits** and **Dashboard** only; new visits start from the **+ New visit** button (no separate nav link).
+- **R-UI-03** All dropdowns use a custom chevron with inner padding (not flush against the edge).
+- **R-UI-04** Documents on a chart have **⤢ Expand** (full-screen viewer; Esc / ✕ / click outside closes) and "open in new tab".
+- **R-UI-05** **Stepper** on every chart page, full width, mirroring the deck's 10 steps (option A: always all 10). States: done ✓ (green), current (indigo), on hold ⏸ (amber, "waiting on agency" / "waiting on you" for agency), failed ✕ (red, EMR), upcoming (grey), steps 5–7 "if needed" while in progress / "not needed" when finished without a hold, steps 3–4 "via hold" when a chart went to hold straight from Step 2, "Hold ×n" for repeat holds. Hover shows the deck step name + when/who. Not shown on list pages.
+- **R-UI-06** **Turnaround card** next to the patient card at the top of every chart (patient ≈ 2/3, turnaround ≈ 1/3, **equal height**; stacked on narrow screens). Shows hours of 48 with a progress bar (green / amber due soon / red overdue / grey paused), status line, and a **breakdown computed only from the event log**: Calendar time = Nestmed time (running, weekdays, counts) + Weekends (running, not counted) + On hold (paused, any day). The three parts must add up exactly; a red warning appears if they ever don't. Individual holds behind "show holds". The header turnaround chip was removed.
+- **R-UI-07** History (bottom of chart) is the audit trail and the source the clock is computed from; agency sees it minus internal entries.
+- **R-UI-08** Weekly QA trend lives on the **Dashboard** (all roles) and **Manager** page; week columns right-aligned with values; "(n) = charts audited that week". Seeded past charts fall within the last ~4½ weeks so the trend's counts add up to the total audited.
+- **R-UI-09** Agency view hides **Coded by / QA by** (open question Q30 for the customer).
+
 ## 16. Demo data, reset, AI, platform
 
 ### 16.1 Seed data (per sandbox)
@@ -385,4 +409,18 @@ Plan and task breakdown live in `plan.md`; tasks reference the IDs below (e.g. `
 | Q20 | Security protocols (slide 10) | ✅ Skipped for MVP per interviewer |
 | Q21 | "AI vs final codes" comparison | ✅ Shown (QA 3-column; everyone after QA) |
 | Q22 | How the coder fixes an unacceptable primary | ✅ Code search (greys out non-primary) + one-click "Make primary" from chart codes |
+| Q24 | Agency home layout | ✅ Tabs: Action needed (list) / All visits; no carousel |
+| Q25 | Search / sort / filter / pagination | ✅ Yes, page-number pagination, 25/page, server-side |
+| Q26 | Branch, Received, Coded by / QA by, weekly QA trend | ✅ Add all. Branch picked by agency; the rest automatic |
+| Q27 | Branch list source | ✅ Fixed 3 fictional branches per agency with contacts; no admin screen |
+| Q28 | Past charts for realistic data | ✅ Seed 15–20 completed charts per sandbox |
+| Q29 | Header naming | ✅ Fictional agency name per sandbox ("… (your copy)") |
+| Q30 | Should the agency see who coded / audited each chart? | ⏳ **Ask customer at demo.** Until then hidden in Agency view; shown to Coder/QA/Manager |
+| Q31 | Header layout | ✅ Option A: agency name + user badge menu; "Coding Workflow" text removed |
+| Q32 | "New visit" nav link | ✅ Removed (button only) |
+| Q33 | Document viewing | ✅ Expand to full-screen viewer |
+| Q34 | Stepper | ✅ Yes, option A (all 10 steps always), chart page only |
+| Q35 | Turnaround display | ✅ Dedicated card beside patient card, equal height; breakdown strictly computed (no made-up values) |
+| Q36 | Dashboard numbers vs data | ✅ Verified against raw rows; trend window fixed so counts reconcile |
+| Q37 | Interactivity stack | ✅ Plain JS + SortableJS (no React, no htmx) for now; revisit React if screens grow |
 | Q23 | Login emails, default role, CT display, extra-upload rule, existing-patient picker, max 25 codes, one submit per hold, manager has no reset, commit to `main` | ✅ Confirmed as written |

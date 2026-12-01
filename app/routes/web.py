@@ -23,7 +23,8 @@ from app.rules.codes import blocking, evaluate
 from app.seed import content
 from app.seed.seed import reset_agency, sample_signed_f2f
 from app.templating import render
-from app.views import (agencies, all_notes_text, chart_context, clocks_for, latest_set, metrics, open_hold)
+from app.views import (agencies, all_notes_text, chart_context, clocks_for, filter_sort_page, latest_set, list_params,
+                       metrics, open_hold, weekly_qa)
 from app.workflow import StaleError, WorkflowError, bump, enqueue, log, transition
 
 router = APIRouter()
@@ -152,16 +153,27 @@ def healthz():
 
 
 # ------------------------------------------------------------------ agency
+def _branch_names(s, agency_ids):
+    from app.models import Branch
+    return sorted({b.name for b in s.scalars(select(Branch).where(Branch.agency_id.in_(agency_ids))).all()})
+
+
 @router.get("/agency", response_class=HTMLResponse)
 def agency_home(request: Request):
     with db.session_scope() as s:
         ctx = current(request, s)
-        visits = s.scalars(select(Visit).where(Visit.agency_id == ctx.agency_id).order_by(Visit.created_at.desc())).all()
+        visits = s.scalars(select(Visit).where(Visit.agency_id == ctx.agency_id)).all()
         clocks = clocks_for(s, visits)
         holds = {h.visit_id: h for h in s.scalars(select(Hold).where(Hold.agency_id == ctx.agency_id, Hold.status == "open")).all()}
         action = [v for v in visits if v.status in (Status.ON_HOLD, Status.AWAITING_NURSE_NOTES)]
-        return render(request, "agency.html", {"ctx": ctx, "visits": visits, "clocks": clocks, "holds": holds,
-                                               "action": action})
+        # most urgent first: holds by age (oldest first), then awaiting nurse notes by creation
+        action.sort(key=lambda v: (v.status != Status.ON_HOLD, holds[v.id].sent_at if v.id in holds else v.created_at))
+        p = list_params(request)
+        tab = p["tab"] or ("action" if action else "all")
+        res = filter_sort_page(visits, clocks, p, default_sort="received", default_dir="desc")
+        return render(request, "agency.html", {"ctx": ctx, "action": action, "clocks": clocks, "holds": holds, "tab": tab,
+                                               "res": res, "p": p, "branches": _branch_names(s, [ctx.agency_id]),
+                                               "total": len(visits)})
 
 
 @router.get("/agency/visits/new", response_class=HTMLResponse)
@@ -169,8 +181,11 @@ def new_visit_page(request: Request):
     with db.session_scope() as s:
         ctx = current(request, s)
         require_role(ctx, Role.AGENCY)
+        from app.models import Branch
         patients = s.scalars(select(Patient).where(Patient.agency_id == ctx.agency_id).order_by(Patient.name)).all()
+        branches = s.scalars(select(Branch).where(Branch.agency_id == ctx.agency_id).order_by(Branch.id)).all()
         return render(request, "visit_new.html", {"ctx": ctx, "patients": patients, "visit_types": VISIT_TYPES,
+                                                  "branches": branches,
                                                   "today": date.today().isoformat()})
 
 
@@ -221,7 +236,8 @@ async def create_visit(request: Request):
             return to_chart(dup_id)
         visit = Visit(agency_id=ctx.agency_id, patient_id=patient.id, visit_type=vtype, soc_date=soc,
                       physician_name=(f.get("physician_name") or "").strip(),
-                      nurse_name=(f.get("nurse_name") or "").strip(), nurse_visit_date=soc)
+                      nurse_name=(f.get("nurse_name") or "").strip(), nurse_visit_date=soc,
+                      branch_id=_branch_id(s, ctx, f.get("branch_id")))
         s.add(visit)
         s.flush()
         log(s, visit, ctx.actor, "visit_created", f"Visit created ({vtype}, SOC {soc.strftime('%m/%d/%Y')}).")
@@ -229,6 +245,17 @@ async def create_visit(request: Request):
         vid = visit.id
     flash(request, "Visit created.")
     return to_chart(vid)
+
+
+def _branch_id(s, ctx: Ctx, raw) -> int:
+    from app.models import Branch
+    try:
+        b = s.get(Branch, int(raw))
+    except (TypeError, ValueError):
+        b = None
+    if not b or b.agency_id != ctx.agency_id:
+        raise WorkflowError("Choose a branch.")
+    return b.id
 
 
 def _add_physician_doc(s, ctx: Ctx, visit: Visit, f) -> bool:
@@ -295,6 +322,7 @@ async def nurse_notes(request: Request, visit_id: int):
         s.add(Document(agency_id=visit.agency_id, visit_id=visit.id, kind="nurse_note", source="typed",
                        title="Nurse visit notes", text=text, uploaded_by=visit.nurse_name))
         transition(s, visit, Status.PROCESSING, f.get("version"))
+        visit.received_at = utcnow()
         log(s, visit, ctx.actor, "nurse_submitted", f"Nurse notes submitted by {visit.nurse_name} — visit complete.",
             clock="start")
         enqueue(s, visit, "ai_process")
@@ -415,6 +443,7 @@ async def save_codes(request: Request, visit_id: int):
                 flash(request, "Saved, but can't approve yet: " + " ".join(b.message for b in blocks), "error")
                 return to_chart(visit_id)
             transition(s, visit, Status.QA_REVIEW, f.get("version"))
+            visit.coded_by = ctx.user.name
             qa_set = CodeSet(visit_id=visit.id, round=coder_set.round, source="QA", created_by="(copy of coder)")
             write_lines(qa_set, items, [coder_set])
             s.add(qa_set)
@@ -498,10 +527,11 @@ async def qa_submit(request: Request, visit_id: int):
         coder_codes = [l.icd10 for l in coder_set.lines]
         p, sec = qa_rules.count_errors(coder_codes, [i["code"] for i in items])
         sc = qa_rules.score(p, sec)
-        coder_name = coder_set.created_by if coder_set.created_by != "AI suggestion" else "(unedited AI)"
+        coder_name = visit.coded_by or coder_set.created_by
         s.add(QAReview(agency_id=visit.agency_id, visit_id=visit.id, coder_name=coder_name, reviewer=ctx.user.name,
                        primary_errors=p, secondary_errors=sec, score=sc, feedback=(f.get("feedback") or "").strip()))
         transition(s, visit, Status.WRITING_TO_EMR, f.get("version"))
+        visit.qa_by = ctx.user.name
         log(s, visit, ctx.actor, "qa_scored", f"QA score {sc} ({p} primary, {sec} secondary error(s)).",
             {"score": sc})
         log(s, visit, ctx.actor, "qa_done", "QA complete — writing codes to EMR.")
@@ -573,13 +603,17 @@ def document(request: Request, doc_id: int):
 def _queue(request: Request, role: str, status: str, title: str):
     with db.session_scope() as s:
         ctx = current(request, s)
-        visits = s.scalars(select(Visit).where(Visit.agency_id == ctx.agency_id, Visit.status == status)).all()
+        p = list_params(request)
+        visits = s.scalars(select(Visit).where(Visit.agency_id == ctx.agency_id)).all()
         clocks = clocks_for(s, visits)
-        visits.sort(key=lambda v: clocks[v.id].remaining_hours)
-        others = s.scalars(select(Visit).where(Visit.agency_id == ctx.agency_id)).all()
-        oclocks = clocks_for(s, others)
-        return render(request, "queue.html", {"ctx": ctx, "visits": visits, "clocks": clocks, "title": title,
-                                              "others": others, "oclocks": oclocks, "queue_role": role})
+        in_queue = [v for v in visits if v.status == status]
+        if p["tab"] == "all":
+            res = filter_sort_page(visits, clocks, p, default_sort="received", default_dir="desc")
+        else:
+            res = filter_sort_page(in_queue, clocks, {**p, "status": ""}, default_sort="tat")
+        return render(request, "queue.html", {"ctx": ctx, "res": res, "clocks": clocks, "title": title, "p": p,
+                                              "queue_role": role, "queue_count": len(in_queue), "total": len(visits),
+                                              "branches": _branch_names(s, [ctx.agency_id])})
 
 
 @router.get("/coder", response_class=HTMLResponse)
@@ -597,24 +631,29 @@ def dashboard(request: Request):
     with db.session_scope() as s:
         ctx = current(request, s)
         m = metrics(s, [ctx.agency_id], per_coder=ctx.role in (Role.QA, Role.MANAGER))
-        return render(request, "dashboard.html", {"ctx": ctx, "m": m, "scope": s.get(Agency, ctx.agency_id).name})
+        trend = weekly_qa(s, [ctx.agency_id], per_coder=ctx.role in (Role.QA, Role.MANAGER))
+        return render(request, "dashboard.html", {"ctx": ctx, "m": m, "trend": trend,
+                                                  "scope": s.get(Agency, ctx.agency_id).name})
 
 
 @router.get("/manager", response_class=HTMLResponse)
-def manager(request: Request, agency: int | None = None):
+def manager(request: Request):
     with db.session_scope() as s:
         ctx = current(request, s)
         require_role(ctx, Role.MANAGER)
+        p = list_params(request)
         ags = agencies(s)
-        ids = [agency] if agency else [a.id for a in ags]
+        ids = [int(p["agency"])] if p["agency"].isdigit() else [a.id for a in ags]
         m = metrics(s, ids, per_coder=True)
+        trend = weekly_qa(s, ids)
         per_agency = {a.id: metrics(s, [a.id]) for a in ags}
-        visits = s.scalars(select(Visit).where(Visit.agency_id.in_(ids)).order_by(Visit.agency_id, Visit.created_at)).all()
+        visits = s.scalars(select(Visit).where(Visit.agency_id.in_([a.id for a in ags]))).all()
         clocks = clocks_for(s, visits)
-        names = {a.id: a.name for a in ags}
-        return render(request, "manager.html", {"ctx": ctx, "m": m, "agencies": ags, "selected": agency,
-                                                "per_agency": per_agency, "visits": visits, "clocks": clocks,
-                                                "agency_names": names})
+        res = filter_sort_page(visits, clocks, p, default_sort="tat")
+        return render(request, "manager.html", {"ctx": ctx, "m": m, "agencies": ags, "p": p, "trend": trend,
+                                                "per_agency": per_agency, "res": res, "clocks": clocks,
+                                                "agency_names": {a.id: a.name for a in ags},
+                                                "branches": _branch_names(s, [a.id for a in ags])})
 
 
 # ------------------------------------------------------------------ sandbox

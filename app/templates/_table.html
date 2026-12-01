@@ -1,0 +1,76 @@
+{% from "_clock.html" import clock_chip %}
+
+{% macro filters(request, p, branches, show_agency=False, agencies=[]) %}
+<form method="get" class="flex flex-wrap items-end gap-2 mb-3">
+  {% if p.tab %}<input type="hidden" name="tab" value="{{ p.tab }}">{% endif %}
+  <div class="flex-1 min-w-[220px]"><input class="input" name="q" value="{{ p.q }}" placeholder="Search patient name or MRN"></div>
+  {% if show_agency %}
+  <select class="input !w-auto" name="agency" onchange="this.form.submit()"><option value="">All agencies</option>
+    {% for a in agencies %}<option value="{{ a.id }}" {% if p.agency == a.id|string %}selected{% endif %}>{{ a.name }}</option>{% endfor %}</select>
+  {% endif %}
+  <select class="input !w-auto" name="status" onchange="this.form.submit()"><option value="">All statuses</option>
+    {% for st in Status.ALL %}<option value="{{ st }}" {% if p.status == st %}selected{% endif %}>{{ Status.LABEL[st] }}</option>{% endfor %}</select>
+  <select class="input !w-auto" name="type" onchange="this.form.submit()"><option value="">All visit types</option>
+    {% for t in VISIT_TYPES %}<option {% if p.type == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+  <select class="input !w-auto" name="branch" onchange="this.form.submit()"><option value="">All branches</option>
+    {% for b in branches %}<option {% if p.branch == b %}selected{% endif %}>{{ b }}</option>{% endfor %}</select>
+  <select class="input !w-auto" name="due" onchange="this.form.submit()"><option value="">Any turnaround</option>
+    <option value="overdue" {% if p.due == 'overdue' %}selected{% endif %}>Overdue</option>
+    <option value="due_soon" {% if p.due == 'due_soon' %}selected{% endif %}>Due soon</option></select>
+  <button class="btn btn-secondary">Search</button>
+  {% if p.q or p.status or p.type or p.branch or p.due or p.agency %}<a class="text-sm text-slate-500 underline px-1" href="{{ qs(request, q=None, status=None, type=None, branch=None, due=None, agency=None) }}">Clear</a>{% endif %}
+</form>
+{% endmacro %}
+
+{% macro th(request, res, key, label) -%}
+{%- set active = res.sort == key -%}
+<th><a class="hover:text-slate-900 {% if active %}text-slate-900{% endif %}" href="{{ qs(request, sort=key, dir=('desc' if active and res.dir == 'asc' else 'asc')) }}">{{ label }}{% if active %} {{ '▲' if res.dir == 'asc' else '▼' }}{% endif %}</a></th>
+{%- endmacro %}
+
+{% macro visits_table(request, res, clocks, cols, agency_names={}) %}
+<div class="card overflow-hidden">
+  <table class="t">
+    <thead><tr>
+      {% if 'agency' in cols %}<th>Agency</th>{% endif %}
+      {{ th(request, res, 'patient', 'Patient') }}
+      {{ th(request, res, 'soc', 'Visit') }}
+      {{ th(request, res, 'branch', 'Branch') }}
+      {{ th(request, res, 'received', 'Received') }}
+      {{ th(request, res, 'status', 'Status') }}
+      {{ th(request, res, 'tat', 'Turnaround') }}
+      {% if 'people' in cols %}{{ th(request, res, 'coded_by', 'Coded by') }}{{ th(request, res, 'qa_by', 'QA by') }}{% endif %}
+    </tr></thead>
+    <tbody>
+    {% for v in res.rows %}
+      <tr class="cursor-pointer" onclick="location='/visits/{{ v.id }}'">
+        {% if 'agency' in cols %}<td class="text-slate-500">{{ agency_names[v.agency_id] }}</td>{% endif %}
+        <td class="font-medium">{{ v.patient.name }}<div class="text-xs text-slate-400 font-normal">{{ v.patient.mrn }}</div></td>
+        <td>{{ v.visit_type }} · {{ fmt_date(v.soc_date) }}
+          {% if v.recode and v.status == Status.CODER_REVIEW %}<span class="chip bg-fuchsia-50 text-fuchsia-700">Re-code</span>{% endif %}
+          {% if v.check_manually %}<span class="chip bg-rose-50 text-rose-700">Check F2F</span>{% endif %}
+          {% if v.code_manually %}<span class="chip bg-rose-50 text-rose-700">Code manually</span>{% endif %}</td>
+        <td>{{ v.branch.name if v.branch else '—' }}</td>
+        <td class="text-slate-600 whitespace-nowrap">{{ local(v.received_at) if v.received_at else '—' }}</td>
+        <td>{{ status_badge(v.status) }}</td>
+        <td>{{ clock_chip(clocks[v.id]) }}</td>
+        {% if 'people' in cols %}<td class="text-slate-600">{{ v.coded_by or '—' }}</td><td class="text-slate-600">{{ v.qa_by or '—' }}</td>{% endif %}
+      </tr>
+    {% else %}
+      <tr><td colspan="10" class="text-slate-500 text-center py-6">No charts match.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="flex items-center justify-between px-4 py-2.5 text-sm text-slate-600 border-t border-slate-100">
+    <span>{% if res.total %}Showing {{ res.start }}–{{ res.end }} of {{ res.total }}{% else %}0 results{% endif %}</span>
+    {% if res.pages > 1 %}
+    <nav class="flex items-center gap-1">
+      <a class="px-2 py-1 rounded {% if res.page == 1 %}pointer-events-none opacity-40{% else %}hover:bg-slate-100{% endif %}" href="{{ qs(request, page=res.page - 1) }}">‹ Prev</a>
+      {% for n in range(1, res.pages + 1) %}
+        <a class="px-2.5 py-1 rounded {% if n == res.page %}bg-indigo-600 text-white{% else %}hover:bg-slate-100{% endif %}" href="{{ qs(request, page=n) }}">{{ n }}</a>
+      {% endfor %}
+      <a class="px-2 py-1 rounded {% if res.page == res.pages %}pointer-events-none opacity-40{% else %}hover:bg-slate-100{% endif %}" href="{{ qs(request, page=res.page + 1) }}">Next ›</a>
+    </nav>
+    {% endif %}
+  </div>
+</div>
+{% endmacro %}

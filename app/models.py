@@ -8,7 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
 
-SCHEMA_VERSION = "1"
+SCHEMA_VERSION = "2"
 
 
 def utcnow() -> datetime:
@@ -82,6 +82,15 @@ class Agency(Base):
     simulate_emr_failure: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
+class Branch(Base):
+    __tablename__ = "branch"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    agency_id: Mapped[int] = mapped_column(ForeignKey("agency.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    contact_name: Mapped[str] = mapped_column(String(120), default="")
+    contact_phone: Mapped[str] = mapped_column(String(40), default="")
+
+
 class User(Base):
     __tablename__ = "user_account"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -111,6 +120,10 @@ class Visit(Base):
     soc_date: Mapped[date] = mapped_column(Date)
     physician_name: Mapped[str] = mapped_column(String(120), default="")
     nurse_name: Mapped[str] = mapped_column(String(120), default="")
+    branch_id: Mapped[int | None] = mapped_column(ForeignKey("branch.id", ondelete="SET NULL"), nullable=True)
+    received_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)   # nurse notes submitted
+    coded_by: Mapped[str] = mapped_column(String(120), default="")
+    qa_by: Mapped[str] = mapped_column(String(120), default="")
     nurse_visit_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     nurse_notes_draft: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String(30), default=Status.AWAITING_NURSE_NOTES, index=True)
@@ -122,6 +135,7 @@ class Visit(Base):
     seed_key: Mapped[str] = mapped_column(String(20), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     patient: Mapped[Patient] = relationship()
+    branch: Mapped[Branch | None] = relationship()
 
 
 class Document(Base):

@@ -3,7 +3,7 @@ import json
 from sqlalchemy import select
 
 from app import db
-from app.models import Agency, CodeSet, Hold, QAReview, Status, User, Visit
+from app.models import Agency, Branch, CodeSet, Hold, QAReview, Status, User, Visit
 from app.seed.seed import sample_signed_f2f
 from tests.conftest import login, role
 
@@ -13,6 +13,12 @@ def visit_by_key(key, user="mo"):
         u = s.scalar(select(User).where(User.key == user))
         v = s.scalar(select(Visit).where(Visit.agency_id == u.agency_id, Visit.seed_key == key))
         return v.id, v.version, v.status
+
+
+def branch_id(user="mo"):
+    with db.session_scope() as s:
+        u = s.scalar(select(User).where(User.key == user))
+        return s.scalar(select(Branch.id).where(Branch.agency_id == u.agency_id))
 
 
 def status(vid):
@@ -27,6 +33,11 @@ def codes_json(*codes):
 
 def test_seed_states(client):
     login(client)
+    with db.session_scope() as s:
+        u = s.scalar(select(User).where(User.key == "mo"))
+        assert u.agency.name == "Sunrise Home Health"
+        hist = s.scalars(select(Visit).where(Visit.agency_id == u.agency_id, Visit.seed_key == "hist")).all()
+        assert len(hist) == 18 and all(v.status == Status.READY_TO_BILL and v.coded_by and v.qa_by for v in hist)
     assert visit_by_key("v1")[2] == Status.CODER_REVIEW
     assert visit_by_key("v2")[2] == Status.CODER_REVIEW
     assert visit_by_key("v3")[2] == Status.ON_HOLD
@@ -135,7 +146,8 @@ def test_visit4_nurse_submit(client, drain):
 def test_missing_physician_note_hard_stop(client, drain):
     login(client)
     r = client.post("/agency/visits", data={"patient_id": "new", "patient_name": "Test Person", "visit_type": "SOC",
-                                            "soc_date": "2026-11-30", "nurse_name": "N"})
+                                            "soc_date": "2026-11-30", "nurse_name": "N",
+                                            "branch_id": branch_id()})
     vid = int(r.headers["location"].rsplit("/", 1)[1])
     st, ver = status(vid)
     client.post(f"/visits/{vid}/nurse", data={"version": ver, "action": "submit", "notes": "x" * 40, "nurse_name": "N"})
@@ -148,7 +160,8 @@ def test_missing_physician_note_hard_stop(client, drain):
 
 def test_duplicate_visit_redirects_to_existing(client):
     login(client)
-    data = {"patient_id": "new", "patient_name": "Dup Person", "visit_type": "SOC", "soc_date": "2026-11-30"}
+    data = {"patient_id": "new", "patient_name": "Dup Person", "visit_type": "SOC", "soc_date": "2026-11-30",
+            "branch_id": branch_id()}
     r1 = client.post("/agency/visits", data=data)
     vid = r1.headers["location"]
     with db.session_scope() as s:
@@ -196,3 +209,82 @@ def test_reset_only_affects_own_sandbox(client):
     assert status(kit_v1)[0] == Status.CODER_REVIEW
     with db.session_scope() as s:
         assert s.get(Visit, kit_v1) is not None
+
+
+def test_auto_fields_filled(client, drain):
+    login(client)
+    vid, ver, _ = visit_by_key("v1")
+    role(client, "CODER")
+    client.post(f"/visits/{vid}/codes", data={"version": ver, "action": "approve", "codes_json": codes_json("E11.42")})
+    role(client, "QA")
+    _, ver = status(vid)
+    client.post(f"/visits/{vid}/qa", data={"version": ver, "action": "submit", "codes_json": codes_json("E11.42")})
+    with db.session_scope() as s:
+        v = s.get(Visit, vid)
+        assert v.coded_by == "Mo" and v.qa_by == "Mo" and v.received_at is not None
+
+
+def test_branch_required_on_new_visit(client):
+    login(client)
+    r = client.post("/agency/visits", data={"patient_id": "new", "patient_name": "No Branch", "visit_type": "SOC",
+                                            "soc_date": "2026-11-30"})
+    assert r.headers["location"] != "/visits/"  # bounced back, not created
+    with db.session_scope() as s:
+        assert s.scalar(select(Visit).join(Visit.patient).where(Visit.patient.has(name="No Branch"))) is None
+
+
+def test_list_search_filter_sort_paginate(client):
+    login(client)
+    r = client.get("/agency?tab=all")
+    assert "Showing 1–22 of 22" in r.text
+    r = client.get("/agency?tab=all&status=ON_HOLD")
+    assert "Walter Hensley" in r.text and "Showing 1–1 of 1" in r.text
+    r = client.get("/agency?tab=all&q=hensley")
+    assert "Showing 1–1 of 1" in r.text
+    r = client.get("/agency?tab=all&branch=Huntsville")
+    assert "Huntsville" in r.text
+    role(client, "MANAGER")
+    r = client.get("/manager")
+    assert "of 110" in r.text and "›" in r.text           # 5 agencies x 22 charts, paginated
+    r = client.get("/manager?page=5")
+    assert "Showing 101–110 of 110" in r.text
+    r = client.get("/manager?sort=patient&dir=desc")
+    assert r.status_code == 200
+
+
+def test_weekly_trend_on_dashboard(client):
+    login(client)
+    role(client, "QA")
+    r = client.get("/dashboard")
+    assert "Weekly QA accuracy" in r.text and "Tom Alvarez" in r.text
+    role(client, "AGENCY")
+    r = client.get("/dashboard")
+    assert "Weekly QA accuracy" in r.text and "Tom Alvarez" not in r.text   # per-coder is internal only
+
+
+def test_hold_shows_branch_contact(client):
+    login(client)
+    vid, _, _ = visit_by_key("v3")
+    r = client.get(f"/visits/{vid}")
+    assert "branch · contact" in r.text
+
+
+def test_stepper_states(client, drain):
+    from app.views import chart_context
+    login(client)
+    def states(vid):
+        with db.session_scope() as s:
+            return {x["n"]: x["state"] for x in chart_context(s, s.get(Visit, vid), "CODER")["steps"]}
+    v3, ver, _ = visit_by_key("v3")
+    st = states(v3)
+    assert st[2] == "done" and st[3] == "bypassed" and st[5] == "hold" and st[8] == "upcoming"
+    v2, ver2, _ = visit_by_key("v2")
+    role(client, "CODER")
+    client.post(f"/visits/{v2}/hold", data={"version": ver2, "items_json": json.dumps([{"reason": "OTHER", "note": "x"}])})
+    role(client, "AGENCY")
+    client.post(f"/visits/{v2}/hold/resolve", data={"version": status(v2)[1], "note": "done"})
+    drain()
+    st = states(v2)
+    assert st[4] == "done" and st[5] == "done" and st[6] == "done" and st[7] == "current"
+    v1, ver1, _ = visit_by_key("v1")
+    assert states(v1)[5] == "optional"

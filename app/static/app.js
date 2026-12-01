@@ -176,3 +176,20 @@ const Hold = {
   },
 };
 window.CodeEditor = CodeEditor; window.Hold = Hold;
+
+const DocView = {
+  open(id, title) {
+    document.getElementById('docview-title').textContent = title || 'Document';
+    document.getElementById('docview-tab').href = `/documents/${id}`;
+    document.getElementById('docview-frame').src = `/documents/${id}`;
+    document.getElementById('docview').classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  },
+  close() {
+    document.getElementById('docview').classList.add('hidden');
+    document.getElementById('docview-frame').src = 'about:blank';
+    document.body.style.overflow = '';
+  },
+};
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.getElementById('docview')?.classList.contains('hidden')) DocView.close(); });
+window.DocView = DocView;
