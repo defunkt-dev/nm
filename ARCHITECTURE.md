@@ -126,11 +126,11 @@ sequenceDiagram
     B->>MW: POST /visits/{id}/codes (form + version + codes_json)
     MW->>R: request + signed session (user_id, role)
     R->>AU: current(request) → user, role
-    R->>AU: require_role(CODER); load_visit(id, write=True)
-    AU->>DB: SELECT visit; check agency_id == user's agency
+    R->>AU: require_role(CODER), then load_visit(id, write=True)
+    AU->>DB: SELECT visit, then check agency_id matches the user's agency
     R->>WF: transition(visit, QA_REVIEW, expected_version)
     WF-->>R: StaleError / WorkflowError → flash message + redirect
-    WF->>DB: UPDATE status, version+1; INSERT event
+    WF->>DB: UPDATE status and version+1, INSERT event
     R->>DB: COMMIT (one transaction per request)
     R-->>B: 303 redirect → GET chart page (flash shown once)
 ```
