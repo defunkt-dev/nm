@@ -13,3 +13,4 @@ nestmed2_setup.sh
 local.db*
 *.db
 tests/js/node_modules/
+!.env.example

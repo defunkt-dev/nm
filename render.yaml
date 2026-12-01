@@ -1,0 +1,33 @@
+# Render Blueprint: New -> Blueprint -> pick this repo. Secrets marked sync:false are entered in the Render dashboard.
+services:
+  - type: web
+    name: nestmed-coding-workflow
+    runtime: python
+    region: virginia            # same region as Neon (AWS us-east-1)
+    plan: free
+    branch: main
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.5"
+      - key: ANTHROPIC_MODEL
+        value: claude-opus-5-5
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL         # Neon pooled connection string
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: PASSWORD_MO
+        sync: false
+      - key: PASSWORD_KIT
+        sync: false
+      - key: PASSWORD_BARAK
+        sync: false
+      - key: PASSWORD_OSAMA
+        sync: false
+      - key: PASSWORD_DS
+        sync: false
