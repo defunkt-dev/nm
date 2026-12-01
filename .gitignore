@@ -16,3 +16,4 @@ tests/js/node_modules/
 !.env.example
 .coverage
 htmlcov/
+test-results/

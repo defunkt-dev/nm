@@ -92,8 +92,9 @@ Full list with IDs: [requirements.md §17](requirements.md#17-questions--decisio
 
 ## 7. Quality evidence
 
-- **75 automated tests, 89% line coverage**: rules, clock (weekends, holds, daylight saving), worker recovery, Claude
-  connection with a faked API, every flow end to end on the server, tenant security, browser-level editor checks.
+- **84 automated tests, run by GitHub Actions on every push**: rules, clock (weekends, holds, daylight saving), worker
+  recovery, Claude connection with a faked API, every flow end to end on the server, tenant security, browser-level
+  editor checks, and a **real-browser suite (Playwright + Chromium)** that clicks through the demo path.
 - **Claude evaluation:** 15 of 15 runs on the demo cases landed on the intended flow (3 runs × 5 cases).
 - **Live site smoke test:** all 5 logins, a full live-Claude flow to ready to bill, Manager view, export, Reset (~1.5 s).
 
@@ -105,7 +106,7 @@ Details: [ARCHITECTURE.md §13](ARCHITECTURE.md#13-testing).
 - Claude's suggestions vary slightly run to run (e.g. an optional extra Z-code); the coder and QA steps exist for this.
 - Some rule lists are hand-written where no official list exists (combination codes, laterality); Excludes1 is parsed
   from note text, so notes without a code reference (148) are skipped.
-- No real-browser (Playwright) test suite yet; no CSRF tokens or login rate limiting.
+- No CSRF tokens or login rate limiting.
 
 ## 9. What ships next
 

@@ -14,7 +14,6 @@
 .label{display:block;font-size:.75rem;font-weight:600;color:#475569;margin-bottom:.25rem;text-transform:uppercase;letter-spacing:.02em}
 .doc-text{white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.78rem;line-height:1.35rem;color:#334155}
 .chip{display:inline-flex;align-items:center;gap:.25rem;border-radius:9999px;padding:.1rem .55rem;font-size:.72rem;font-weight:500}
-.code-row.sortable-ghost{opacity:.4}
 .drag{cursor:grab;color:#94a3b8}
 table.t{width:100%;font-size:.875rem}
 table.t th{font-size:.72rem;text-transform:uppercase;letter-spacing:.03em;color:#64748b;text-align:left;font-weight:600;padding:.5rem .75rem;border-bottom:1px solid #e2e8f0}
@@ -24,3 +23,4 @@ select.input, header select{appearance:none;-webkit-appearance:none;padding-righ
   background-position:right .7rem center;background-size:12px 12px;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%2364748b'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E")}
 table.t th.text-right{text-align:right}
+.drag{touch-action:none}

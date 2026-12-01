@@ -1,0 +1,58 @@
+# Runs every test on each push / pull request: unit + server-side end-to-end + browser-level (jsdom)
+# + real-browser end-to-end (Playwright, Chromium). No secrets needed: tests use a throwaway SQLite database,
+# the stand-in AI and test-only passwords, so production (Neon, the live site, real accounts) is never touched.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"          # same as Render
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: tests/js/package-lock.json
+
+      - name: Install Python dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Install jsdom (browser-level tests)
+        run: npm ci
+        working-directory: tests/js
+
+      - name: Install Chromium for Playwright
+        run: python -m playwright install --with-deps chromium
+
+      - name: Run tests
+        run: >
+          python -m pytest -q
+          --cov=app --cov-report=term
+          --tracing retain-on-failure --screenshot only-on-failure --output test-results
+
+      - name: Upload Playwright traces and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: test-results/
+          retention-days: 7

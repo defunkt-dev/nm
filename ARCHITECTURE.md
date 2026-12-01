@@ -48,7 +48,7 @@ flowchart TB
         R2["Agency routes<br/>new visit, documents, nurse notes, hold response"]
         R3["Coder / QA routes<br/>save, approve, hold, QA submit, EMR retry"]
         R4["Read routes<br/>chart, queues, dashboard, manager, exports, documents"]
-        UI["Browser JS (app.js + SortableJS)<br/>code editor, live checks, hold builder, doc viewer"]
+        UI["Browser JS (app.js, no dependencies)<br/>code editor, live checks, hold builder, doc viewer"]
     end
     subgraph Core["Domain core"]
         AUTH["auth.py<br/>session, tenant scoping, role guards"]
@@ -333,9 +333,11 @@ reproduces the committed files exactly. The grouper table used is version 07.2.2
 | Worker | Recovery of stuck/lost jobs, reset during processing, stale results, crash isolation |
 | Server-side end-to-end | Every flow through the real routes and database with the stand-in AI; security / tenancy; lists, exports |
 | Browser-level | jsdom loads the real Coder / QA pages with the real scripts and checks the editor starts and submits |
+| Real-browser end-to-end | Playwright + Chromium against a separate app process (throwaway SQLite, stand-in AI, test passwords): login and menu, tabs / search / filter, nurse submit → background processing, coder search + drag + unacceptable-primary block + Make primary + approve, hold builder, agency PDF upload, QA edit → score → ready to bill, document viewer, Manager pagination + read-only (`tests/e2e/`) |
 | Live | `scripts/eval_claude.py` (real Claude, manual); ad-hoc smoke test of the hosted site |
 
-75 tests, 89% line coverage. Not yet: real-browser (Playwright) suite; saved live smoke script.
+84 tests. CI: GitHub Actions runs all of them on every push to `main` (`.github/workflows/ci.yml`), Python 3.13 like
+Render, traces and screenshots uploaded on failure. Not yet: saved live-site smoke script.
 
 ## 14. Limits and what would change for production
 

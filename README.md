@@ -80,11 +80,18 @@ cp .env.example .env        # fill in the values (see below)
 ## Tests
 
 ```bash
-.venv/bin/python -m pytest -q                                   # 75 tests
-.venv/bin/python -m pytest --cov=app --cov-report=term-missing  # coverage (89%)
-(cd tests/js && npm i)                                          # enables the browser-level tests (jsdom)
+.venv/bin/pip install -r requirements-dev.txt                   # test tools (Playwright etc.)
+.venv/bin/python -m playwright install chromium                 # browser for the real-browser tests
+(cd tests/js && npm ci)                                         # jsdom for the browser-level tests
+.venv/bin/python -m pytest -q                                   # all 84 tests (~1 min)
+.venv/bin/python -m pytest tests/e2e --headed                   # watch the real-browser tests in Chrome
+.venv/bin/python -m pytest --cov=app --cov-report=term-missing  # coverage
 .venv/bin/python scripts/eval_claude.py --runs 3                # real Claude on the demo cases (costs cents)
 ```
+
+**CI:** [GitHub Actions](.github/workflows/ci.yml) runs every test, including the real-browser suite in headless
+Chromium, on each push to `main`. No secrets: tests use a throwaway database, the stand-in AI and test-only passwords.
+On failure, Playwright traces and screenshots are attached to the run.
 
 What each layer covers: [ARCHITECTURE.md §13](ARCHITECTURE.md#13-testing).
 
@@ -118,7 +125,7 @@ app/
   rules/     step2.py (F2F C1–C7) codes.py (code checks) qa.py (scoring)
   routes/    web.py (all pages and actions)
   seed/      content.py (demo visits) history.py (past charts) seed.py (seed/reset) precomputed.json
-  templates/ static/ (app.js, app.css, vendor/Sortable.min.js)  data/ (reference data)
+  templates/ static/ (app.js, app.css)  data/ (reference data)
 scripts/     build_reference_data.py eval_claude.py
 tests/       unit, flow, security, worker, provider, metrics, browser (tests/js)
 render.yaml  requirements.txt  .env.example

@@ -21,6 +21,7 @@ Demo: **2026-12-01**. Project folder: `/Users/dscs/interview-2/nm`. Repo: `git@g
 | 14 Tests | ✅ 36 passing (rolling) |
 | 15 Deploy | ✅ Live 2026-12-01 at https://nestmed-coding-workflow.onrender.com — 5 logins verified, full live Claude flow to Ready to bill, reset 1.5s |
 | 16 Docs | ✅ README, ARCHITECTURE, DATA_MODEL, WRITEUP, DEMO — all cross-linked |
+| E2E + CI | ✅ Playwright real-browser suite (9 tests) + GitHub Actions running all 84 tests on push |
 | 17 Symptom ratings | ☐ To do (last) |
 
 ## 0. Ground rules for the build
@@ -38,7 +39,7 @@ Demo: **2026-12-01**. Project folder: `/Users/dscs/interview-2/nm`. Repo: `git@g
 |---|---|---|
 | Language | Python 3.12 | Matches existing setup; Render supports it |
 | Web | FastAPI + Jinja2 templates | One app, server-rendered, fast to build |
-| UI | Tailwind (CDN build) + htmx + SortableJS (drag reorder) | Polished look, no separate frontend build |
+| UI | Tailwind (CDN build) + plain JS (own drag-to-reorder; htmx and SortableJS dropped during the build) | Polished look, no separate frontend build |
 | ORM | SQLAlchemy 2.x | Same code on SQLite (local/tests) and Postgres (Neon) |
 | DB driver | psycopg 3 | Postgres on Neon (pooled connection string) |
 | Auth | passlib[bcrypt] + itsdangerous signed cookie (Starlette SessionMiddleware) | Simple, secure enough |
@@ -78,7 +79,7 @@ nm/
       docs/              # sample physician notes, signed F2F PDF, sample nurse text
     routes/              # agency.py, coder.py, qa.py, manager.py, dashboard.py, charts.py, files.py
     templates/           # base.html, login, queues, chart, partials/*
-    static/              # app.js (htmx hooks, sortable), small css
+    static/              # app.js (editor, drag, hold builder, viewer), small css
   tests/
   requirements.txt
   render.yaml

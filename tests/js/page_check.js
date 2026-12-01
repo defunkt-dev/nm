@@ -6,7 +6,7 @@ let html = fs.readFileSync(pagePath, 'utf8');
 const inline = p => '<script>' + fs.readFileSync(path.join(staticDir, p), 'utf8') + '</script>';
 html = html.replace(/<script src="https:\/\/cdn\.tailwindcss\.com"><\/script>/, '')
   .replace(/<script>tailwind\.config[^<]*<\/script>/, '')
-  .replace('<script src="/static/vendor/Sortable.min.js"></script>', inline('vendor/Sortable.min.js'))
+  
   .replace('<script src="/static/app.js"></script>', inline('app.js'));
 const errors = [];
 const vc = new VirtualConsole(); vc.on('jsdomError', e => errors.push(String(e.message || e)));
