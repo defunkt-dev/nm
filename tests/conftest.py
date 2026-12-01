@@ -5,6 +5,7 @@ _tmp = tempfile.mkdtemp()
 os.environ["LOCAL_DATABASE_URL"] = f"sqlite:///{_tmp}/test.db"
 os.environ["AI_PROVIDER"] = "standin"
 os.environ["DISABLE_WORKER"] = "1"
+os.environ["AI_RETRY_DELAY_SECONDS"] = "0"   # no real sleeping in tests
 os.environ.pop("RENDER", None)
 os.environ.pop("USE_REMOTE_DB", None)
 for k in ["MO", "KIT", "BARAK", "OSAMA", "DS"]:
@@ -40,3 +41,4 @@ def role(c, r):
 @pytest.fixture()
 def drain():
     return jobs.drain
+

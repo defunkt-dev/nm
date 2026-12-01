@@ -30,7 +30,7 @@ def test_provider_selection(monkeypatch):
     monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "sk-test")
     p = base.get_provider()
     assert isinstance(p, ClaudeProvider) and p.model == config.ANTHROPIC_MODEL == "claude-opus-5-5"
-    assert p.client.timeout == 90 and p.client.max_retries == 2
+    assert p.client.timeout == 90 and p.client.max_retries == 0     # SDK retries off; the app retries once (R-AI-05)
     monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "")
     assert isinstance(base.get_provider(), StandInProvider)
     monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "sk-test")
@@ -48,7 +48,7 @@ def test_prompts_guardrails():
 
 
 def test_ai_runs_logged_without_api_key(client, drain, monkeypatch):
-    monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "sk-ant-secret-should-never-appear")
+    monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "sk-" + "ant-" + "fake" * 8)   # built at runtime: no key-like literal in git
     login(client)
     vid, ver = vis("v4")
     client.post(f"/visits/{vid}/nurse", data={"version": ver, "action": "submit", "notes": "x" * 40, "nurse_name": "N"})

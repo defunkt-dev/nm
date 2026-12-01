@@ -37,6 +37,8 @@ def _call(fn, *args, retries: int = 1):
     """One automatic retry (R-AI-05). Returns (result|None, error, attempts, ms)."""
     err = ""
     for attempt in range(1, retries + 2):
+        if attempt > 1 and config.AI_RETRY_DELAY_SECONDS:
+            time.sleep(config.AI_RETRY_DELAY_SECONDS)       # brief pause (rate limits, transient errors)
         t0 = time.monotonic()
         try:
             out = fn(*args)
@@ -51,7 +53,8 @@ def run_ai(provider: Provider, docs: list[DocInput], nurse: str, soc_date: date,
     physician_docs = [d for d in docs if d.kind in ("physician", "hold_response")]
     bundle: dict = {"provider": provider.name, "model": provider.model, "step2": None, "step3": None,
                     "step2_error": "", "step3_error": "", "step2_attempts": 0, "step3_attempts": 0,
-                    "step2_ms": 0, "step3_ms": 0, "has_physician_doc": bool(physician_docs)}
+                    "step2_ms": 0, "step3_ms": 0, "has_physician_doc": bool(physician_docs),
+                    "doc_titles": [d.title for d in physician_docs]}       # "Document N" = doc_titles[N-1]
     if physician_docs:
         out, err, att, ms = _call(provider.extract_f2f, physician_docs, soc_date.isoformat(), visit_type)
         bundle.update(step2=out, step2_error=err, step2_attempts=att, step2_ms=ms)
@@ -100,9 +103,11 @@ def apply_results(s: Session, visit: Visit, bundle: dict, now=None) -> None:
         checks = []
     else:
         checks = step2.run_checks(ex, bundle.get("has_physician_doc", False), visit.soc_date, visit.visit_type)
+    doc_field = {"C3": "primary_doc", "C4": "home_care_doc", "C5": "signature_doc", "C6": "f2f_doc"}
     for c in checks:
+        document = doc_title(bundle, (ex or {}).get(doc_field.get(c.code, ""))) if c.quote else ""
         s.add(CheckResult(visit_id=visit.id, round=rnd, check_code=c.code, name=c.name, outcome=c.outcome,
-                          message=c.message, quote=c.quote))
+                          message=c.message, quote=c.quote, document=document))
     stops = [c for c in checks if c.outcome == "stop"]
     warns = [c for c in checks if c.outcome == "warn"]
     if checks:
@@ -144,7 +149,9 @@ def apply_results(s: Session, visit: Visit, bundle: dict, now=None) -> None:
             if info.code in seen:
                 continue
             seen.add(info.code)
-            ev = [e for e in (c.get("evidence") or []) if isinstance(e, dict) and e.get("quote")]
+            ev = [{"source": e.get("source"), "quote": e["quote"],
+                   "document": "Nurse visit notes" if e.get("source") == "nurse" else doc_title(bundle, e.get("document"))}
+                  for e in (c.get("evidence") or []) if isinstance(e, dict) and e.get("quote")]
             if not any(e.get("source") == "nurse" for e in ev):
                 s.add(CodeFlag(visit_id=visit.id, round=rnd, kind="no_nurse_evidence", code=info.dotted,
                                text=f"{info.dotted}: no supporting evidence in the nurse notes (physician-confirmed).",
@@ -167,7 +174,8 @@ def apply_results(s: Session, visit: Visit, bundle: dict, now=None) -> None:
     coder_set.lines = [CodeLine(position=l.position, icd10=l.icd10, description=l.description, evidence=l.evidence,
                                 symptom_rating=l.symptom_rating, rating_quote=l.rating_quote) for l in ai_set.lines]
     s.add(coder_set)
-    visit.recode = prev_coder is not None
+    had_hold = s.scalar(select(Hold.id).where(Hold.visit_id == visit.id).limit(1)) is not None
+    visit.recode = prev_coder is not None or had_hold      # back from any hold → Re-code (R-HOLD-12)
     transition(s, visit, Status.CODER_REVIEW)
     log(s, visit, SYSTEM, "to_coder", "Ready for coder review" + (" (re-code)." if visit.recode else "."), at=now)
 
@@ -202,3 +210,10 @@ def emr_write(s: Session, visit: Visit, simulate_failure: bool) -> None:
     log(s, visit, SYSTEM, "emr_written", f"Codes written to EMR (attempt {attempt}).")
     transition(s, visit, Status.READY_TO_BILL)
     log(s, visit, SYSTEM, "ready_to_bill", "Green light — ready to bill.", clock="stop")
+
+
+
+def doc_title(bundle: dict, n) -> str:
+    """Resolve the AI's "Document N" reference to the document's title ("" if unknown)."""
+    titles = bundle.get("doc_titles") or []
+    return titles[n - 1] if isinstance(n, int) and 1 <= n <= len(titles) else ""

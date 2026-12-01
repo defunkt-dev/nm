@@ -74,11 +74,17 @@ class StandInProvider(Provider):
     def extract_f2f(self, docs: list[DocInput], soc_date: str, visit_type: str) -> dict:
         texts = [_text(d) for d in docs if d.kind in ("physician", "hold_response")]
         text = "\n\n".join(t for t in texts if t.strip())
+
+        def doc_of(quote: str):
+            """1-based number of the last document containing the quote (later documents supersede)."""
+            hits = [i for i, t in enumerate(texts, 1) if quote and quote in t]
+            return hits[-1] if hits else None
         out = {
             "readable": bool(text.strip()), "signed": False, "signature_date": None, "signature_quote": "",
             "f2f_date": None, "f2f_quote": "", "practitioner": "",
             "primary_diagnosis": None, "primary_quote": "", "secondary_diagnoses": [],
             "home_care_recommended": False, "home_care_quote": "", "homebound_statement": "",
+            "signature_doc": None, "f2f_doc": None, "primary_doc": None, "home_care_doc": None, "homebound_doc": None,
         }
         if not out["readable"]:
             return out
@@ -111,13 +117,21 @@ class StandInProvider(Provider):
             out["home_care_recommended"] = True
             out["home_care_quote"] = hc
         out["homebound_statement"] = _line(text, r"homebound")
+        for f in ("signature", "f2f", "primary", "home_care"):
+            out[f"{f}_doc"] = doc_of(out[f"{f}_quote"])
+        out["homebound_doc"] = doc_of(out["homebound_statement"])
+        for sd in out["secondary_diagnoses"]:
+            sd["doc"] = doc_of(sd["quote"])
         return out
 
     def suggest_codes(self, docs: list[DocInput], nurse_notes: str, extraction: dict) -> dict:
-        dx_texts = []
+        dx_texts, dx_doc = [], {}
         if extraction.get("primary_diagnosis"):
             dx_texts.append(extraction["primary_diagnosis"])
-        dx_texts += [s["text"] for s in extraction.get("secondary_diagnoses", [])]
+            dx_doc[extraction["primary_diagnosis"]] = extraction.get("primary_doc")
+        for sd in extraction.get("secondary_diagnoses", []):
+            dx_texts.append(sd["text"])
+            dx_doc[sd["text"]] = sd.get("doc")
         codes, seen = [], set()
         nurse_l = nurse_notes.lower()
         for dx in dx_texts:
@@ -125,12 +139,12 @@ class StandInProvider(Provider):
                 if re.search(pat, dx.lower()):
                     if code not in seen:
                         seen.add(code)
-                        ev = [{"source": "physician", "quote": dx}]
+                        ev = [{"source": "physician", "document": dx_doc.get(dx), "quote": dx}]
                         key = re.sub(r"[^a-z ]", "", dx.lower()).split()
                         nurse_line = next((ln.strip() for ln in nurse_notes.splitlines()
                                            if any(w in ln.lower() for w in key if len(w) > 5)), "")
                         if nurse_line:
-                            ev.append({"source": "nurse", "quote": nurse_line})
+                            ev.append({"source": "nurse", "document": None, "quote": nurse_line})
                         codes.append({"code": code, "diagnosis": dx, "evidence": ev,
                                       "symptom_rating": None, "rating_quote": ""})
                     break

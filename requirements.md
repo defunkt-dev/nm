@@ -358,7 +358,7 @@ Plan and task breakdown live in `plan.md`; tasks reference the IDs below (e.g. `
 - **R-AI-09** The coding prompt instructs Claude to choose a Medicare-acceptable primary; R-STEP3-09 remains the safety net.
 - **R-AI-10** Uploaded documents are treated as data, not instructions (prompt states this; rules decide outcomes regardless of AI text).
 - **R-AI-11** Spend: set a monthly spend limit in the Anthropic console as a safeguard against runaway usage.
-- **R-AI-08** Stuck `PROCESSING` (e.g. server restart mid-run) is detected on startup / after 5 min and re-queued.
+- **R-AI-08** Stuck `PROCESSING` (e.g. server restart mid-run) is detected on startup / after **10 min** and re-queued (10, not 5: one AI step can legitimately take up to ~6 min with timeout + retry; decision Q40).
 
 ### 16.4 Platform
 - **R-PLAT-01** Python + FastAPI; server-rendered pages (Jinja) styled with Tailwind; small JS (htmx + drag-reorder). One app, one deploy.
@@ -372,7 +372,7 @@ Plan and task breakdown live in `plan.md`; tasks reference the IDs below (e.g. `
 - **R-PLAT-09** Reference data is **derived at build time** by a script from the downloaded CMS files in `zips/` (not committed) into compact files under `app/data/` (committed; public data). PDGM table taken from the grouper version effective **January 2027**.
 - **R-PLAT-10** Schema changes after deploy: app stores a schema version; on mismatch it **rebuilds the demo database and re-seeds** (acceptable — demo data only). No migration tool.
 - **R-PLAT-11** Neon pooled connection + psycopg 3: disable server-side prepared statements (`prepare_threshold=None`) to avoid pooler errors; `pool_pre_ping` on.
-- **R-PLAT-12** Python version pinned on Render (`PYTHON_VERSION=3.12.x`).
+- **R-PLAT-12** Python version pinned on Render (`PYTHON_VERSION=3.13.x`, same as CI; decision Q40).
 - **R-PLAT-13** All times shown in **US Central (CT)** with the zone label.
 - **R-PLAT-14** Git: work committed to `main` (Render deploys from `main`), only at checkpoints, with your OK.
 
@@ -427,4 +427,5 @@ Plan and task breakdown live in `plan.md`; tasks reference the IDs below (e.g. `
 | Q37 | Interactivity stack | ✅ Plain JS with no dependencies (no React, no htmx; own drag-to-reorder replaced SortableJS after real-browser testing) for now; revisit React if screens grow |
 | Q38 | "Time left" rounding | ✅ Round **down** (never overstate time left); overdue rounds up |
 | Q39 | Code search matching | ✅ All words, any order (e.g. "failure heart" finds heart failure); code prefixes also match |
+| Q40 | Independent review fixes | ✅ Stuck-job timeout 10 min (R-AI-08); evidence carries the source document (R-STEP2-02, R-STEP3-01); "Re-code" badge after **any** hold (R-HOLD-12); exactly 2 AI attempts per step: SDK retries off + one app retry (R-AI-05); Python 3.13 (R-PLAT-12) |
 | Q23 | Login emails, default role, CT display, extra-upload rule, existing-patient picker, max 25 codes, one submit per hold, manager has no reset, commit to `main` | ✅ Confirmed as written |

@@ -161,7 +161,7 @@
         <li class="px-4 py-2.5 text-sm flex gap-3">
           <span class="w-5 text-center">{% if c.outcome == 'pass' %}✅{% elif c.outcome == 'warn' %}⚠️{% else %}⛔{% endif %}</span>
           <div class="flex-1"><div class="font-medium">{{ c.name }}</div><div class="text-slate-600">{{ c.message }}</div>
-            {% if c.quote %}<div class="mt-1 text-xs text-slate-500 italic border-l-2 border-slate-200 pl-2">“{{ c.quote }}”</div>{% endif %}</div>
+            {% if c.quote %}<div class="mt-1 text-xs text-slate-500 italic border-l-2 border-slate-200 pl-2">“{{ c.quote }}”{% if c.document %} <span class="not-italic text-slate-400">— {{ c.document }}</span>{% endif %}</div>{% endif %}</div>
         </li>
         {% endfor %}
       </ul>

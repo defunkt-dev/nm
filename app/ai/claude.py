@@ -13,8 +13,9 @@ from app import config
 from app.ai.base import AIError, DocInput, Provider
 
 NULLABLE_STR = {"anyOf": [{"type": "string"}, {"type": "null"}]}
-QUOTED = {"type": "object", "properties": {"text": {"type": "string"}, "quote": {"type": "string"}},
-          "required": ["text", "quote"], "additionalProperties": False}
+DOC_NO = {"anyOf": [{"type": "integer"}, {"type": "null"}]}          # "Document N" the quote came from
+QUOTED = {"type": "object", "properties": {"text": {"type": "string"}, "quote": {"type": "string"}, "doc": DOC_NO},
+          "required": ["text", "quote", "doc"], "additionalProperties": False}
 
 F2F_SCHEMA = {
     "type": "object",
@@ -23,19 +24,24 @@ F2F_SCHEMA = {
         "signed": {"type": "boolean"},
         "signature_date": NULLABLE_STR,
         "signature_quote": {"type": "string"},
+        "signature_doc": DOC_NO,
         "f2f_date": NULLABLE_STR,
         "f2f_quote": {"type": "string"},
+        "f2f_doc": DOC_NO,
         "practitioner": {"type": "string"},
         "primary_diagnosis": NULLABLE_STR,
         "primary_quote": {"type": "string"},
+        "primary_doc": DOC_NO,
         "secondary_diagnoses": {"type": "array", "items": QUOTED},
         "home_care_recommended": {"type": "boolean"},
         "home_care_quote": {"type": "string"},
+        "home_care_doc": DOC_NO,
         "homebound_statement": {"type": "string"},
+        "homebound_doc": DOC_NO,
     },
-    "required": ["readable", "signed", "signature_date", "signature_quote", "f2f_date", "f2f_quote", "practitioner",
-                 "primary_diagnosis", "primary_quote", "secondary_diagnoses", "home_care_recommended",
-                 "home_care_quote", "homebound_statement"],
+    "required": ["readable", "signed", "signature_date", "signature_quote", "signature_doc", "f2f_date", "f2f_quote",
+                 "f2f_doc", "practitioner", "primary_diagnosis", "primary_quote", "primary_doc", "secondary_diagnoses",
+                 "home_care_recommended", "home_care_quote", "home_care_doc", "homebound_statement", "homebound_doc"],
     "additionalProperties": False,
 }
 
@@ -50,8 +56,8 @@ CODES_SCHEMA = {
                 "evidence": {"type": "array", "items": {
                     "type": "object",
                     "properties": {"source": {"type": "string", "enum": ["physician", "nurse"]},
-                                   "quote": {"type": "string"}},
-                    "required": ["source", "quote"], "additionalProperties": False}},
+                                   "document": DOC_NO, "quote": {"type": "string"}},
+                    "required": ["source", "document", "quote"], "additionalProperties": False}},
                 "symptom_rating": {"anyOf": [{"type": "integer"}, {"type": "null"}]},
                 "rating_quote": {"type": "string"},
             },
@@ -84,7 +90,8 @@ Extraction rules:
   as current (exclude ones marked historical/resolved; "None listed" means an empty list).
 - home_care_recommended: true if the physician recommends, orders, or certifies home health services.
 - Dates: ISO format YYYY-MM-DD. Every *_quote field: a short verbatim excerpt from the document supporting the value
-  ("" if there is nothing to quote)."""
+  ("" if there is nothing to quote). Every *_doc field (and "doc" on each secondary diagnosis): the number N of the
+  "Document N" the quote came from, or null if there is no quote."""
 
 CODE_SYSTEM = f"""You are a certified home health coder at Nestmed assigning ICD-10-CM (FY2027) codes for a Medicare
 home health episode. A human coder reviews your suggestion and software checks every code. {DATA_NOTE}
@@ -106,8 +113,9 @@ Coding rules:
   never a manifestation code, and not a symptom code when a related definitive diagnosis is documented. Then the
   other active diagnoses that affect care, most significant first.
 - Do not code historical or resolved conditions, and do not assign onset dates.
-- evidence: for each code, one or more short verbatim quotes with their source ("physician" or "nurse"). Include a
-  nurse quote whenever the nurse notes support the diagnosis.
+- evidence: for each code, one or more short verbatim quotes with their source ("physician" or "nurse"). For a
+  physician quote, "document" is the number N of the "Document N" it came from; for a nurse quote, "document" is null.
+  Include a nurse quote whenever the nurse notes support the diagnosis.
 - symptom_rating: null and rating_quote "" (not requested yet)."""
 
 
@@ -130,7 +138,8 @@ class ClaudeProvider(Provider):
 
     def __init__(self) -> None:
         self.model = config.ANTHROPIC_MODEL
-        self.client = anthropic.Anthropic(timeout=config.AI_TIMEOUT_SECONDS, max_retries=2)
+        # max_retries=0: the pipeline does exactly one retry itself (R-AI-05), so a step is attempted at most twice
+        self.client = anthropic.Anthropic(timeout=config.AI_TIMEOUT_SECONDS, max_retries=0)
 
     def _ask(self, system: str, content: list[dict], schema: dict, effort: str) -> dict:
         try:

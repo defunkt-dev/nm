@@ -69,15 +69,25 @@ def main():
             codes = [c["code"] for c in (bundle["step3"] or {}).get("codes", [])]
             nurse_only = [n["condition"] for n in (bundle["step3"] or {}).get("nurse_only_conditions", [])]
             findings = [f"{f.level}:{f.kind}" for f in evaluate(codes, nurse)] if codes else []
+            n_docs = len(docs)
+            ex2 = bundle["step2"] or {}
+            bad_refs = [f for f in ("signature", "f2f", "primary", "home_care")
+                        if ex2.get(f"{f}_quote") and not (isinstance(ex2.get(f"{f}_doc"), int) and 1 <= ex2[f"{f}_doc"] <= n_docs)]
+            for c in (bundle["step3"] or {}).get("codes", []):
+                for e in c.get("evidence", []):
+                    if e.get("source") == "physician" and not (isinstance(e.get("document"), int) and 1 <= e["document"] <= n_docs):
+                        bad_refs.append(f"{c['code']} evidence")
+            if key == "v3_signed" and ex2.get("signature_doc") != 2:
+                bad_refs.append("signature should come from the signed copy (Document 2)")
             exp = EXPECT[key]
             ok = (stops == exp["stops"] and warns == exp["warns"]
                   and (exp["primary"] is None or (codes and codes[0] == exp["primary"]))
                   and (not exp["nurse_only"] or nurse_only)
-                  and not any(f.startswith("block") for f in findings))
+                  and not any(f.startswith("block") for f in findings) and not bad_refs)
             failures += not ok
             print(f"[run {run}] {key:10s} {'OK ' if ok else 'BAD'} {secs:5.1f}s  stops={sorted(stops)} warns={sorted(warns)} "
                   f"codes={codes} nurse_only={nurse_only} findings={findings} "
-                  f"errors={[bundle['step2_error'][:80], bundle['step3_error'][:80]]}")
+                  f"bad_doc_refs={bad_refs} errors={[bundle['step2_error'][:80], bundle['step3_error'][:80]]}")
             if key in ("v1", "v2", "v3"):
                 saved[key] = bundle
     if args.save:

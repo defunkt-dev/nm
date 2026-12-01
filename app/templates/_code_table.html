@@ -6,7 +6,7 @@
       <td class="text-slate-400">{{ 'Primary' if loop.first else loop.index }}</td>
       <td class="font-mono font-medium">{{ c.code }}</td>
       <td>{{ c.description }}</td>
-      <td class="text-xs text-slate-500">{% for e in c.evidence %}<div><span class="uppercase text-[10px] font-semibold text-slate-400">{{ e.source }}</span> “{{ e.quote }}”</div>{% endfor %}</td>
+      <td class="text-xs text-slate-500">{% for e in c.evidence %}<div><span class="uppercase text-[10px] font-semibold text-slate-400">{{ e.source }}</span> “{{ e.quote }}”{% if e.document %} <span class="text-slate-400">— {{ e.document }}</span>{% endif %}</div>{% endfor %}</td>
     </tr>
   {% else %}
     <tr><td colspan="4" class="text-slate-500">No codes.</td></tr>

@@ -109,7 +109,7 @@ const CodeEditor = {
   },
 
   rowHtml(r, i, qa) {
-    const ev = (r.evidence || []).map(e => `<div class="text-xs text-slate-500"><span class="uppercase text-[10px] font-semibold text-slate-400">${esc(e.source)}</span> “${esc(e.quote)}”</div>`).join('');
+    const ev = (r.evidence || []).map(e => `<div class="text-xs text-slate-500"><span class="uppercase text-[10px] font-semibold text-slate-400">${esc(e.source)}</span> “${esc(e.quote)}”${e.document ? ` <span class="text-slate-400">— ${esc(e.document)}</span>` : ''}</div>`).join('');
     const bad = this.lastFindings.some(f => f.level === 'block' && f.code === r.code);
     return `<div class="code-row grid grid-cols-[28px_70px_110px_1fr_28px] gap-2 px-3 py-2.5 border-t border-slate-100 items-start ${i === 0 ? 'bg-indigo-50/40' : 'bg-white'}">
       <span class="drag select-none text-lg leading-6" title="Drag to reorder">⠿</span>

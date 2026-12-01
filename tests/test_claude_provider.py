@@ -151,3 +151,41 @@ def test_no_physician_doc_skips_ai():
     p = Flaky()
     b = run_ai(p, [], "nurse", date(2026, 11, 20), "SOC")
     assert p.calls == [] and b["has_physician_doc"] is False
+
+
+def test_exactly_two_attempts_end_to_end(monkeypatch):
+    """R-AI-05: SDK retries are off and the pipeline retries once → each step is attempted exactly twice."""
+    from app.ai.claude import ClaudeProvider
+    from app import config
+    monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "x")
+    p = ClaudeProvider()
+    assert p.client.max_retries == 0
+    calls = {"n": 0}
+    def boom(**kw):
+        calls["n"] += 1
+        raise anthropic.APIConnectionError(request=httpx2.Request("POST", "https://api.anthropic.com/v1/messages"))
+    p.client = NS(beta=NS(messages=NS(create=boom)))
+    b = run_ai(p, PHYS, "nurse", date(2026, 11, 20), "SOC")
+    assert calls["n"] == 4 and b["step2_attempts"] == 2 and b["step3_attempts"] == 2   # 2 for F2F + 2 for coding
+
+
+def test_schemas_require_a_document_for_every_quote():
+    """R-STEP2-02 / R-STEP3-01: each extracted fact and each piece of evidence names its source document."""
+    req = set(F2F_SCHEMA["required"])
+    for fact in ("signature", "f2f", "primary", "home_care"):
+        assert {f"{fact}_quote", f"{fact}_doc"} <= req
+    assert {"homebound_statement", "homebound_doc"} <= req
+    assert F2F_SCHEMA["properties"]["secondary_diagnoses"]["items"]["required"] == ["text", "quote", "doc"]
+    ev = CODES_SCHEMA["properties"]["codes"]["items"]["properties"]["evidence"]["items"]
+    assert ev["required"] == ["source", "document", "quote"]
+
+
+def test_retry_waits_before_second_attempt_only(monkeypatch):
+    import app.pipeline as pipeline
+    from app import config
+    monkeypatch.setattr(config, "AI_RETRY_DELAY_SECONDS", 2.0)
+    sleeps = []
+    monkeypatch.setattr(pipeline.time, "sleep", lambda s: sleeps.append(s))
+    p = Flaky(f2f_failures=1)
+    b = run_ai(p, PHYS, "nurse", date(2026, 11, 20), "SOC")
+    assert b["step2_attempts"] == 2 and sleeps == [2.0]          # one pause, before the retry; none before attempt 1

@@ -97,9 +97,12 @@ def test_visit3_hold_resolve_recode(client, drain):
     assert st == Status.CODER_REVIEW
     with db.session_scope() as s:
         v = s.get(Visit, vid)
-        assert v.recode is False or v.recode is True  # first coder round after AI hold: no previous coder set
+        assert v.recode is True                       # back from a hold → Re-code badge (R-HOLD-12)
         h = s.scalar(select(Hold).where(Hold.visit_id == vid))
         assert h.status == "resolved"
+    role(client, "CODER")
+    queue_row = client.get("/coder").text.split("Walter Hensley", 1)[1].split("</tr>", 1)[0]
+    assert "Re-code" in queue_row
 
 
 def test_coder_hold_then_recode_flag(client, drain):

@@ -79,7 +79,8 @@ def _lines(codes: list[str]) -> list[CodeLine]:
     for i, c in enumerate(codes):
         info = lookup(c)
         out.append(CodeLine(position=i, icd10=info.dotted if info else c, description=info.description if info else c,
-                            evidence=[{"source": "physician", "quote": info.description if info else c}]))
+                            evidence=[{"source": "physician", "document": "Physician order & F2F",
+                                       "quote": info.description if info else c}]))
     return out
 
 

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
 
-SCHEMA_VERSION = "2"
+SCHEMA_VERSION = "3"
 
 
 def utcnow() -> datetime:
@@ -181,6 +181,7 @@ class CheckResult(Base):
     outcome: Mapped[str] = mapped_column(String(5))     # pass / warn / stop
     message: Mapped[str] = mapped_column(Text, default="")
     quote: Mapped[str] = mapped_column(Text, default="")
+    document: Mapped[str] = mapped_column(String(200), default="")   # title of the document the quote came from
 
 
 class CodeSet(Base):

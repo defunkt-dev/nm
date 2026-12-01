@@ -20,6 +20,7 @@ ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-opus-5-5")
 AI_PROVIDER = os.getenv("AI_PROVIDER", "claude" if ANTHROPIC_API_KEY else "standin")
 AI_TIMEOUT_SECONDS = float(os.getenv("AI_TIMEOUT_SECONDS", "90"))
+AI_RETRY_DELAY_SECONDS = float(os.getenv("AI_RETRY_DELAY_SECONDS", "2"))   # pause before the one retry
 
 SESSION_SECRET = os.getenv("SESSION_SECRET", "dev-only-secret-change-me")
 IS_PROD = bool(os.getenv("RENDER"))

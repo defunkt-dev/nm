@@ -7,7 +7,7 @@ TRACE: dict[str, list[str]] = {
     "R-AI-02": ["test_request_shape_and_parse", "test_bad_responses_raise_aierror"],
     "R-AI-03": ["test_doc_blocks_pdf_and_text"],
     "R-AI-04": ["test_visit4_nurse_submit", "test_nurse_notes_submit_then_background_processing"],
-    "R-AI-05": ["test_provider_selection", "test_one_failure_is_retried", "test_two_failures_give_errors_not_exceptions",
+    "R-AI-05": ["test_exactly_two_attempts_end_to_end", "test_retry_waits_before_second_attempt_only", "test_provider_selection", "test_one_failure_is_retried", "test_two_failures_give_errors_not_exceptions",
                 "test_ai_failure_flags_check_and_code_manually"],
     "R-AI-06": ["test_provider_selection", "test_no_physician_doc_skips_ai"],
     "R-AI-07": ["test_ai_runs_logged_without_api_key"],
@@ -70,7 +70,8 @@ TRACE: dict[str, list[str]] = {
     "R-HOLD-09": ["test_visit3_hold_resolve_recode", "test_agency_answers_hold_with_pdf_upload"],
     "R-HOLD-10": ["test_one_submit_resolves_all_items"],
     "R-HOLD-11": ["test_visit3_hold_resolve_recode", "test_one_submit_resolves_all_items"],
-    "R-HOLD-12": ["test_response_that_does_not_fix_the_problem_goes_back_on_hold", "test_coder_hold_then_recode_flag"],
+    "R-HOLD-12": ["test_response_that_does_not_fix_the_problem_goes_back_on_hold", "test_visit3_hold_resolve_recode",
+                  "test_coder_hold_then_recode_flag"],
     "R-HOLD-13": ["test_agency_answers_hold_with_pdf_upload"],
     # ---- lists
     "R-LIST-01": ["test_agency_tabs_search_filter"],
@@ -149,7 +150,7 @@ TRACE: dict[str, list[str]] = {
     "R-STEP1-10": ["test_duplicate_visit_redirects_to_existing", "test_new_visit_stores_fields_and_multiple_documents"],
     # ---- step 2
     "R-STEP2-01": ["test_step2_all_pass", "test_request_shape_and_parse"],
-    "R-STEP2-02": ["test_request_shape_and_parse"],
+    "R-STEP2-02": ["test_schemas_require_a_document_for_every_quote", "test_document_references_resolved_to_titles"],
     "R-STEP2-03": ["test_step2_each_hard_stop", "test_step2_window_boundaries", "test_step2_no_secondary_is_warning"],
     "R-STEP2-04": ["test_several_hard_stops_make_one_hold_with_every_item", "test_seed_states"],
     "R-STEP2-05": ["test_step2_no_secondary_is_warning", "test_seed_states"],
@@ -158,7 +159,8 @@ TRACE: dict[str, list[str]] = {
     "R-STEP2-08": ["test_step2_all_pass"],
     "R-STEP2-09": ["test_coder_chart_shows_all_sections"],
     # ---- step 3
-    "R-STEP3-01": ["test_invalid_ai_code_dropped_and_flagged", "test_request_shape_and_parse"],
+    "R-STEP3-01": ["test_schemas_require_a_document_for_every_quote", "test_document_references_resolved_to_titles",
+                   "test_invalid_ai_code_dropped_and_flagged"],
     "R-STEP3-02": ["test_prompts_guardrails", "test_invalid_ai_code_dropped_and_flagged"],
     "R-STEP3-03": ["test_invalid_ai_code_dropped_and_flagged", "test_coder_hold_builder"],
     "R-STEP3-04": ["test_invalid_ai_code_dropped_and_flagged"],
