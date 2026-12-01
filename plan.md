@@ -1,5 +1,7 @@
 # Build Plan — Nestmed Coding Workflow (MVP)
 
+Back to [README](README.md) · [ARCHITECTURE](ARCHITECTURE.md) · [DATA_MODEL](DATA_MODEL.md) · [requirements](requirements.md) · [plan](plan.md) · [WRITEUP](WRITEUP.md) · [DEMO](DEMO.md)
+
 What to build is in `requirements.md`; this file is **how and in what order**. Each task lists the
 requirement IDs it satisfies and a **Done when** check. Order is chosen so something demoable exists
 early and every later phase adds to a working app.
@@ -18,7 +20,7 @@ Demo: **2026-12-01**. Project folder: `/Users/dscs/interview-2/nm`. Repo: `git@g
 | 13 UI polish | ✅ Done; ongoing tweaks from review |
 | 14 Tests | ✅ 36 passing (rolling) |
 | 15 Deploy | ✅ Live 2026-12-01 at https://nestmed-coding-workflow.onrender.com — 5 logins verified, full live Claude flow to Ready to bill, reset 1.5s |
-| 16 Docs | ◐ DATA_MODEL.md done; README / WRITEUP / DEMO to do |
+| 16 Docs | ✅ README, ARCHITECTURE, DATA_MODEL, WRITEUP, DEMO — all cross-linked |
 | 17 Symptom ratings | ☐ To do (last) |
 
 ## 0. Ground rules for the build

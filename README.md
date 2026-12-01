@@ -1,1 +1,125 @@
+# Nestmed Coding Workflow (MVP)
 
+Internal workflow software for Nestmed's AI-assisted home health coding service: the 10-step pipeline from the
+services deck (slide 8), from a nurse's visit notes to codes that are **ready to bill**.
+
+**Live demo:** https://nestmed-coding-workflow.onrender.com (fictional data only; logins below)
+
+```
+Agency creates visit → nurse notes → AI checks F2F (Step 2) → AI codes (Step 3) → coder reviews (Step 4)
+   → hold to agency if documents are missing (Steps 5–7) → QA audits (Step 8) → EMR write-back (Step 9) → ready to bill (Step 10)
+```
+
+## Documentation
+
+| Doc | What's in it |
+|---|---|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | System and component diagrams, background worker and job queue, AI layer, rules engine, turnaround clock, security, deployment, testing, production limits |
+| [DATA_MODEL.md](DATA_MODEL.md) | Every table and field, relationships diagram, status machine, derived values |
+| [requirements.md](requirements.md) | All requirements (with IDs) and every decision taken (§17) |
+| [plan.md](plan.md) | Build plan, phases and status |
+| [WRITEUP.md](WRITEUP.md) | What we built, what we cut and why, open questions, what ships next |
+| [DEMO.md](DEMO.md) | 5-minute demo script and pre-demo checklist |
+| [.env.example](.env.example) | Environment variables to fill in |
+| [render.yaml](render.yaml) | Render deployment blueprint |
+
+## What it does
+
+- **Agency:** create visits (patient, branch, physician note as PDF or text), enter nurse notes, answer holds.
+- **AI (Claude Opus 5.5):** extracts F2F facts and suggests ICD-10-CM codes with verbatim evidence; never decides
+  outcomes. Deterministic rules decide hard stops, warnings and blocks. See [ARCHITECTURE.md §6–7](ARCHITECTURE.md#6-ai-layer).
+- **Coder:** edits, reorders, searches all 74,879 FY2027 billable codes, sees live rule checks (Medicare-unacceptable
+  primary, combination codes, laterality, Excludes1), approves or places a hold.
+- **QA:** audits 100% of charts, fixes codes, scored −10 per primary / −2 per secondary error, gives feedback.
+- **Everyone:** 10-step stepper, turnaround clock (48 business hours, paused during holds) with a computed breakdown,
+  full history, dashboard with a weekly QA trend; Manager sees all agencies read-only.
+- **Private copies:** each tester has their own agency with 4 demo visits and 18 past charts, and can reset it.
+
+## Logins
+
+| Person | Email | Password |
+|---|---|---|
+| Mo | `mo@nestmed.demo` | shared separately |
+| Kit | `kit@nestmed.demo` | shared separately |
+| Barak | `barak@nestmed.demo` | shared separately |
+| Osama | `osama@nestmed.demo` | shared separately |
+| DS | `ds@nestmed.demo` | shared separately |
+
+Switch roles with **Viewing as** (Agency / Coder / QA / Manager). Reset your copy from the user menu (top right).
+The demo walkthrough is in [DEMO.md](DEMO.md).
+
+## Run locally
+
+Requires Python 3.13+ (developed on 3.15).
+
+```bash
+cd nm
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+cp .env.example .env        # fill in the values (see below)
+.venv/bin/uvicorn app.main:app --reload --port 8000
+# open http://localhost:8000
+```
+
+- Locally the app uses **SQLite** (`local.db`) even if `.env` has the Neon URL. Set `USE_REMOTE_DB=1` to use Neon.
+- Without `ANTHROPIC_API_KEY` (or with `AI_PROVIDER=standin`) the deterministic **stand-in AI** is used.
+- First start creates the schema and demo data automatically; delete `local.db` for a clean slate.
+
+### Environment variables
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | Neon Postgres pooled connection string (used on Render, or locally with `USE_REMOTE_DB=1`) |
+| `ANTHROPIC_API_KEY` | Claude API key |
+| `ANTHROPIC_MODEL` | Optional, default `claude-opus-5-5` |
+| `AI_PROVIDER` | Optional: `claude` (default when a key is set) or `standin` |
+| `SESSION_SECRET` | Signs the login cookie |
+| `PASSWORD_MO`, `PASSWORD_KIT`, `PASSWORD_BARAK`, `PASSWORD_OSAMA`, `PASSWORD_DS` | Demo passwords |
+| `USE_REMOTE_DB` | Optional, `1` = use `DATABASE_URL` locally |
+| `DISABLE_WORKER` | Optional, `1` = don't start the background worker (tests) |
+
+## Tests
+
+```bash
+.venv/bin/python -m pytest -q                                   # 75 tests
+.venv/bin/python -m pytest --cov=app --cov-report=term-missing  # coverage (89%)
+(cd tests/js && npm i)                                          # enables the browser-level tests (jsdom)
+.venv/bin/python scripts/eval_claude.py --runs 3                # real Claude on the demo cases (costs cents)
+```
+
+What each layer covers: [ARCHITECTURE.md §13](ARCHITECTURE.md#13-testing).
+
+## Deploy (Render + Neon)
+
+1. Neon: create a project (Postgres only), copy the **pooled** connection string.
+2. Render: **New → Blueprint** → this repo. [render.yaml](render.yaml) defines the service (Virginia, free plan, health
+   check `/healthz`). Enter the secrets: `DATABASE_URL`, `ANTHROPIC_API_KEY`, the five passwords (`SESSION_SECRET` is generated).
+3. Every push to `main` redeploys. Data lives in Neon and survives deploys.
+4. Free plan sleeps after ~15 min idle: open the site a couple of minutes before a demo.
+
+Details: [ARCHITECTURE.md §12](ARCHITECTURE.md#12-deployment).
+
+## Reference data
+
+`app/data/` holds the official CMS ICD-10-CM FY2027 code list, the Home Health PDGM clinical groups (which codes may be
+a primary diagnosis) and the Excludes1 rules. Rebuild from the CMS downloads in `zips/` (not committed):
+
+```bash
+.venv/bin/python scripts/build_reference_data.py
+```
+
+Details: [ARCHITECTURE.md §11](ARCHITECTURE.md#11-reference-data-pipeline).
+
+## Repository layout
+
+```
+app/
+  main.py config.py db.py models.py auth.py workflow.py pipeline.py tat.py views.py codes_ref.py pdfutil.py templating.py
+  ai/        base.py (interface) claude.py standin.py jobs.py (queue + worker)
+  rules/     step2.py (F2F C1–C7) codes.py (code checks) qa.py (scoring)
+  routes/    web.py (all pages and actions)
+  seed/      content.py (demo visits) history.py (past charts) seed.py (seed/reset) precomputed.json
+  templates/ static/ (app.js, app.css, vendor/Sortable.min.js)  data/ (reference data)
+scripts/     build_reference_data.py eval_claude.py
+tests/       unit, flow, security, worker, provider, metrics, browser (tests/js)
+render.yaml  requirements.txt  .env.example
+```

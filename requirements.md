@@ -1,5 +1,7 @@
 # Requirements — Nestmed Coding Workflow (MVP)
 
+Back to [README](README.md) · [ARCHITECTURE](ARCHITECTURE.md) · [DATA_MODEL](DATA_MODEL.md) · [requirements](requirements.md) · [plan](plan.md) · [WRITEUP](WRITEUP.md) · [DEMO](DEMO.md)
+
 Source of truth for what we are building. Everything here was agreed in discussion. Items still tagged were proposed by Claude and accepted
 without specific discussion ("ok on the rest"); they can be changed cheaply. Decisions log: §17.
 Plan and task breakdown live in `plan.md`; tasks reference the IDs below (e.g. `R-STEP2-03`).

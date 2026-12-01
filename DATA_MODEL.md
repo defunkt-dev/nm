@@ -1,5 +1,7 @@
 # Data model — low-level design
 
+Back to [README](README.md) · [ARCHITECTURE](ARCHITECTURE.md) · [DATA_MODEL](DATA_MODEL.md) · [requirements](requirements.md) · [plan](plan.md) · [WRITEUP](WRITEUP.md) · [DEMO](DEMO.md)
+
 Source of truth: `app/models.py` (SQLAlchemy 2.x). Schema version **2** (`meta.schema_version`).
 Production database: Neon Postgres. Local dev and tests: SQLite. Requirement IDs refer to `requirements.md`.
 
